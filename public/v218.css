@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#timelineRepairLocations {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 100px;
+    overflow: auto;
+}
+#timelineRepairLocations button {
+    text-align: left;
+}
+#timelineRepairs {
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 8px;
+}
+#timelineRepairs summary {
+    cursor: pointer;
+    font-size: 13px;
+}
+#timelineMidiTrack {
+    max-width: 240px;
+}

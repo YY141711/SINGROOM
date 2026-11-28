@@ -1,0 +1,808 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+:root {
+    --lyric-font: 'Yu Gothic', sans-serif;
+    --lyric-color: #ff0000;
+    --lyric-size: 3.5cqw;
+}
+textarea {
+    width: 100%;
+    background: #10131b;
+    color: #fff;
+    border: 1px solid #363b49;
+    border-radius: 8px;
+    padding: 12px;
+    font: inherit;
+    resize: vertical;
+}
+header select {
+    width: auto;
+    max-width: 230px;
+}
+#touchNav {
+    display: none;
+}
+#layoutMode {
+    font-size: 12px;
+}
+.danger {
+    background: #502434;
+    border-color: #7f3d52;
+}
+.stage {
+    container-type: inline-size;
+    background: #080b12;
+}
+#stage.performing {
+    background: #000;
+}
+.stage-shade,
+.stage-top {
+    display: none !important;
+}
+#media,
+#visual,
+#background,
+#ytAudioWrap,
+#ytVisualWrap {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+#ytAudioWrap iframe,
+#ytVisualWrap iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+#ytAudioWrap {
+    z-index: 1;
+}
+#ytVisualWrap {
+    z-index: 1;
+}
+#ytAudioWrap.accompaniment-small {
+    inset: auto 8px 8px auto;
+    width: 240px;
+    height: 200px;
+    z-index: 7;
+    border: 1px solid #323847;
+}
+#visual {
+    z-index: 1;
+}
+#background {
+    object-fit: cover;
+}
+#idle {
+    inset: 25% 0 auto;
+    z-index: 2;
+}
+#idle h1 {
+    font-size: 26px;
+    letter-spacing: 4px;
+}
+#titleCard {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    pointer-events: none;
+    background: transparent;
+}
+#titleCard h1 {
+    font-size: 5cqw;
+    line-height: 1.4;
+    max-width: 80cqw;
+    margin: 0 auto 18px;
+}
+#cardArtist {
+    font-size: 2.8cqw;
+    margin: 0;
+}
+#cardAuthors {
+    position: absolute;
+    bottom: 6%;
+    right: 5%;
+    white-space: pre-line;
+    text-align: right;
+    font-size: 1.7cqw;
+    line-height: 2;
+}
+#pitchArea {
+    top: auto;
+    bottom: 24%;
+    left: 4%;
+    right: 4%;
+    background: #101723bd;
+    box-shadow: none;
+    border: 1px solid #52627280;
+    padding: 10px;
+}
+#pitchArea canvas {
+    height: 12cqw;
+    max-height: 180px;
+}
+.metrics {
+    padding-top: 6px;
+}
+.metrics strong {
+    font-size: 17px;
+}
+#subtitle {
+    position: absolute;
+    bottom: 6%;
+    left: 3%;
+    right: 3%;
+    font-family: var(--lyric-font);
+    font-size: var(--lyric-size);
+    font-weight: 900;
+    text-align: center;
+    text-shadow: none;
+    z-index: 5;
+    line-height: 1.5;
+    white-space: pre-line;
+    pointer-events: none;
+}
+.lyric-line {
+    display: inline-block;
+    position: relative;
+    max-width: 100%;
+    padding: 3px;
+}
+#lyricBase,
+#lyricSung {
+    paint-order: stroke fill;
+    letter-spacing: 0.02em;
+}
+#lyricBase {
+    color: #fff;
+    -webkit-text-stroke: 5px #000;
+}
+#lyricSung {
+    position: absolute;
+    inset: 3px;
+    color: var(--lyric-color);
+    -webkit-text-stroke: 5px #fff;
+    clip-path: inset(0 100% 0 0);
+}
+.subtitle-preview {
+    display: flex;
+    justify-content: space-around;
+    padding: 24px;
+    background: #080a10;
+    font-weight: 900;
+    font-size: 22px;
+}
+.unsung-preview {
+    color: white;
+    -webkit-text-stroke: 3px black;
+    paint-order: stroke fill;
+}
+#sungPreview {
+    color: red;
+    -webkit-text-stroke: 3px white;
+    paint-order: stroke fill;
+}
+#stageResult {
+    position: absolute;
+    inset: 0;
+    background: #181a28;
+    z-index: 8;
+    padding: 24px;
+    overflow: auto;
+}
+.multi-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 24px;
+}
+.multi-results section {
+    padding: 16px;
+    background: #ffffff05;
+    border: 1px solid #3a4051;
+    border-radius: 12px;
+}
+.result-score {
+    font-size: 48px;
+}
+.result-score small {
+    font-size: 15px;
+}
+.result-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+}
+.result-grid > div {
+    font-size: 11px;
+    padding: 8px;
+}
+.result-grid strong {
+    font-size: 20px;
+}
+#stageResult p {
+    font-size: 12px;
+    line-height: 1.8;
+}
+.remote-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 20px;
+    color: #a9b5cd;
+}
+.remote-heading b {
+    color: #fff;
+}
+.footnote button {
+    padding: 5px 10px;
+    font-size: 11px;
+}
+.cue-row {
+    display: grid;
+    grid-template-columns: 24px 90px 90px 1fr;
+    gap: 6px;
+    align-items: center;
+    margin: 7px 0;
+}
+.cue-row input {
+    font-size: 12px;
+    padding: 9px;
+}
+#cueEditor {
+    max-height: 350px;
+    overflow: auto;
+}
+.form-grid {
+    gap: 0 14px;
+}
+details {
+    background: #111722;
+    padding: 12px;
+    border-radius: 8px;
+}
+summary {
+    cursor: pointer;
+}
+#addDialog {
+    width: 780px;
+}
+#syncDialog {
+    width: 900px;
+}
+#syncMedia {
+    width: 100%;
+    max-height: 40vh;
+    background: black;
+}
+#syncYouTube {
+    width: 100%;
+    aspect-ratio: 16/9;
+    max-height: 40vh;
+}
+#historyPanel {
+    max-width: 1000px;
+    margin: auto;
+    padding: 28px;
+}
+.history-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border-bottom: 1px solid #333947;
+}
+.history-row > div {
+    flex: 1;
+}
+.history-row small {
+    display: block;
+    color: #929fb6;
+    margin-top: 8px;
+}
+.history-row button {
+    font-size: 12px;
+}
+.searchPanel {
+    min-width: 0;
+}
+#searchField {
+    width: 115px;
+    font-size: 12px;
+}
+#searchPanel h2 {
+    margin: 0;
+}
+#keyboard {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 5px;
+    width: 100%;
+    padding: 12px 0;
+}
+#keyboard button {
+    padding: 0;
+    min-width: 0;
+    min-height: 42px;
+    font-size: 18px;
+    margin: 0;
+    touch-action: manipulation;
+}
+#keyboard button[data-kbd] {
+    font-size: 12px;
+}
+#keyboard button[data-kbd='mode'] {
+    grid-column: span 2;
+}
+.touch-mode header {
+    height: 58px;
+    padding: 8px 18px;
+}
+.touch-mode header .logo {
+    font-size: 20px;
+}
+.touch-mode header .logo small {
+    display: none;
+}
+.touch-mode .header-right {
+    display: flex;
+    gap: 8px;
+}
+.touch-mode #layoutMode,
+.touch-mode #openTouch,
+.touch-mode #full {
+    display: none !important;
+}
+.touch-mode #touchNav {
+    display: grid;
+    grid-template-columns: 0.75fr 1.2fr 1fr 1.2fr 1fr 1fr 0.5fr;
+    gap: 7px;
+    background: #191d29;
+    padding: 10px 14px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-bottom: 1px solid #3e4353;
+}
+.touch-mode #touchNav button {
+    min-height: 54px;
+    font-size: clamp(11px, 1.6vw, 18px);
+    padding: 8px;
+    white-space: nowrap;
+}
+.touch-mode #touchNav button.selected,
+.touch-mode #touchNav .enabled {
+    background: #943654;
+    border-color: #f879a6;
+}
+.touch-mode main {
+    display: block;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+}
+.touch-mode #browsePanel {
+    padding: 20px 24px;
+    width: 100%;
+    border: 0;
+    min-height: calc(100dvh - 140px);
+}
+.touch-mode #searchPanel {
+    display: flex;
+    flex-direction: column;
+}
+.touch-mode #searchPanel .search input {
+    font-size: 20px;
+    padding: 15px;
+}
+.touch-mode #searchPanel .row {
+    margin: 10px 0;
+}
+.touch-mode #keyboard {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 7px;
+}
+.touch-mode #keyboard button {
+    height: clamp(42px, 6.3dvh, 78px);
+    font-size: clamp(19px, 2.6vw, 34px);
+}
+.touch-mode #keyboard button[data-kbd] {
+    font-size: clamp(12px, 1.8vw, 20px);
+}
+.touch-mode #library {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 12px;
+    flex: 1;
+}
+.touch-mode .song {
+    border: 1px solid #3a4050;
+    border-radius: 12px;
+    padding: 18px;
+}
+.touch-mode .song b {
+    font-size: 21px;
+}
+.touch-mode .song small {
+    font-size: 14px;
+}
+.touch-mode .song-actions {
+    flex-wrap: wrap;
+}
+.touch-mode .song-actions button {
+    font-size: 14px;
+    flex: 1;
+}
+.touch-mode #queuePanel {
+    margin: 0;
+}
+.touch-mode .queue-item {
+    font-size: 24px;
+    padding: 22px 5px;
+}
+.touch-mode .queue-item button {
+    font-size: 17px;
+    min-width: 85px;
+}
+.touch-mode #playerPanel {
+    padding: 25px;
+    min-height: calc(100dvh - 145px);
+}
+.touch-mode #remotePanel {
+    display: block;
+    max-width: 1200px;
+    margin: auto;
+}
+.touch-mode .controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 30px;
+}
+.touch-mode .controls > button {
+    min-height: 14dvh;
+    font-size: clamp(18px, 2.5vw, 30px);
+}
+.touch-mode .key {
+    grid-column: span 3;
+    justify-content: center;
+    gap: 40px;
+}
+.touch-mode .key button {
+    font-size: 24px;
+    min-width: 25%;
+    min-height: 70px;
+}
+.touch-mode .key span {
+    font-size: 14px;
+}
+.touch-mode .key b {
+    font-size: 35px;
+}
+.touch-mode .remote-heading {
+    font-size: 22px;
+}
+.touch-mode .progress input {
+    min-height: 30px;
+}
+#touchHome {
+    padding: 7vh 6vw;
+    text-align: center;
+}
+#touchHome h1 {
+    font-size: clamp(30px, 4vw, 55px);
+    margin: 20px 0;
+}
+#nowPlaying {
+    color: #afbad1;
+}
+.home-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    margin-top: 6vh;
+}
+.home-grid button {
+    min-height: 30dvh;
+    font-size: clamp(20px, 2.8vw, 34px);
+    border: 1px solid #685575;
+    background: linear-gradient(140deg, #342b48, #212b42);
+}
+.home-grid span {
+    display: block;
+    font-size: 60px;
+    color: #f67fa8;
+    margin-bottom: 20px;
+}
+.touch-mode #historyPanel {
+    max-width: none;
+    padding: 25px;
+}
+.touch-mode #result {
+    display: block;
+}
+.dual-mode main {
+    display: block;
+    min-height: 0;
+}
+.dual-mode #browsePanel,
+.dual-mode #remotePanel,
+.dual-mode .footnote {
+    display: none !important;
+}
+.dual-mode #playerPanel {
+    padding: 12px;
+}
+.dual-mode .stage {
+    width: 100%;
+    height: calc(100dvh - 114px);
+    aspect-ratio: auto;
+    min-height: 0;
+}
+.dual-mode:fullscreen header {
+    display: none;
+}
+.dual-mode:fullscreen #playerPanel {
+    padding: 0;
+}
+.dual-mode:fullscreen .stage {
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+}
+:fullscreen body.dual-mode header {
+    display: none;
+}
+:fullscreen body.dual-mode #playerPanel {
+    padding: 0;
+}
+:fullscreen body.dual-mode .stage {
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+}
+:fullscreen body:not(.touch-mode):not(.dual-mode) .stage {
+    max-height: calc(100dvh - 280px);
+}
+@media (max-width: 750px) {
+    #titleCard h1 {
+        font-size: 6cqw;
+    }
+    #cardAuthors {
+        font-size: 2.5cqw;
+    }
+    .touch-mode #touchNav {
+        gap: 3px;
+        padding: 7px 5px;
+    }
+    .touch-mode #browsePanel {
+        padding: 12px;
+    }
+    .touch-mode .home-grid {
+        gap: 10px;
+    }
+    .touch-mode .home-grid button {
+        font-size: 16px;
+    }
+    .touch-mode .controls {
+        gap: 8px;
+    }
+    .touch-mode .controls > button {
+        font-size: 16px;
+    }
+    .touch-mode .key {
+        gap: 20px;
+    }
+    .cue-row {
+        grid-template-columns: 20px 66px 66px 1fr;
+    }
+    header {
+        height: auto;
+        min-height: 80px;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .header-right {
+        flex-wrap: wrap;
+    }
+    .history-row {
+        flex-wrap: wrap;
+    }
+    .metrics strong {
+        font-size: 13px;
+    }
+}
+
+#subtitle ruby {
+    ruby-align: center;
+}
+#subtitle rt {
+    font-size: 0.4em;
+    font-weight: 700;
+    letter-spacing: 0;
+    -webkit-text-stroke-width: 2px;
+}
+#subtitle {
+    line-height: 1.9;
+}
+.catalog-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 10px 0;
+}
+.catalog-filters label {
+    margin: 0;
+    min-width: 0;
+}
+.catalog-filters select {
+    font-size: 12px;
+    padding: 10px;
+}
+.catalog-filters > button {
+    grid-column: span 2;
+    font-size: 11px;
+    padding: 7px;
+}
+.credit-pickers {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 8px 0;
+}
+.credit-pickers button {
+    font-size: 12px;
+}
+.tag-suggestions,
+.song-labels,
+#artistGenres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.tag-suggestions button,
+.song-labels button,
+#artistGenres button {
+    font-size: 11px;
+    padding: 5px 9px;
+    border-radius: 16px;
+    background: #29243b;
+    border-color: #4e4563;
+}
+.song-labels {
+    margin: 10px 0;
+}
+.artist-link {
+    display: block;
+    background: none;
+    border: none;
+    color: #9eacc7;
+    padding: 8px 0;
+    font-size: 13px;
+    text-align: left;
+}
+.artist-link:hover {
+    background: none;
+    color: #ff8eb6;
+}
+.artist-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    text-align: left;
+    padding: 20px;
+    margin: 12px 0;
+    background: linear-gradient(140deg, #2b253c, #182433);
+    gap: 8px;
+}
+.artist-card b {
+    font-size: 21px;
+}
+.artist-card small {
+    color: #aab6cc;
+}
+.artist-card > span:last-child {
+    color: #f293b6;
+    font-size: 12px;
+}
+.artist-avatar {
+    font-size: 32px;
+    color: #f58ab5;
+}
+#artistProfile {
+    background: linear-gradient(135deg, #422e49, #1d2e46);
+    padding: 20px;
+    border: 1px solid #5f4869;
+    border-radius: 14px;
+    margin: 18px 0;
+}
+#artistProfile .section-label {
+    margin-top: 22px;
+    color: #e0b4d7;
+}
+#artistName {
+    font-size: 28px;
+    margin: 12px 0;
+    overflow-wrap: anywhere;
+}
+#artistReading,
+#artistStats {
+    color: #bbc8df;
+    font-size: 12px;
+}
+#artistBack {
+    font-size: 12px;
+}
+#peopleDialog {
+    width: 620px;
+}
+#peopleList {
+    display: grid;
+    gap: 10px;
+    margin-top: 20px;
+    max-height: 55vh;
+    overflow: auto;
+}
+.person-choice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 15px;
+    text-align: left;
+    gap: 8px;
+}
+.person-choice small {
+    color: #aab6ca;
+}
+.touch-mode .catalog-filters {
+    grid-template-columns: 1fr 1fr auto;
+    align-items: end;
+}
+.touch-mode .catalog-filters > button {
+    grid-column: auto;
+    min-height: 48px;
+    font-size: 15px;
+}
+.touch-mode .catalog-filters select {
+    font-size: 17px;
+}
+.touch-mode .artist-card {
+    margin: 0;
+    min-height: 190px;
+    padding: 24px;
+}
+.touch-mode .artist-card b {
+    font-size: 27px;
+}
+.touch-mode .artist-link {
+    font-size: 18px;
+    min-height: 42px;
+}
+.touch-mode .song-labels button {
+    min-height: 36px;
+    font-size: 14px;
+}
+.touch-mode #artistProfile {
+    padding: 30px;
+}
+.touch-mode #artistName {
+    font-size: 40px;
+}
+.touch-mode #artistReading,
+.touch-mode #artistStats {
+    font-size: 18px;
+}
+.touch-mode #artistGenres button {
+    min-height: 42px;
+    font-size: 16px;
+}
+.touch-mode .tag-suggestions button {
+    min-height: 40px;
+    font-size: 15px;
+}

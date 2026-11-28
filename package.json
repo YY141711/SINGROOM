@@ -1,0 +1,20 @@
+{
+    "name": "singroom-portable",
+    "version": "3.7.0",
+    "type": "module",
+    "scripts": {
+        "start": "node server.mjs",
+        "test": "node --test test.mjs test-alignment.mjs test-room.mjs test-assets.mjs test-v26.mjs test-v27.mjs test-v28.mjs test-v29.mjs test-v210.mjs test-v211.mjs test-update.mjs test-v213.mjs test-v214.mjs test-v215.mjs test-v216.mjs test-v217.mjs test-v218.mjs test-public.mjs test-api-public.mjs test-v302.mjs test-v303.mjs test-v304.mjs test-v305.mjs test-v306.mjs test-v307.mjs test-v308.mjs test-v309.mjs test-v310.mjs test-v312.mjs test-v313.mjs test-v314.mjs test-v315.mjs test-v316.mjs test-v317.mjs test-i18n.mjs test-ai-scoring.mjs test-setup-storage.mjs test-v340.mjs test-v350.mjs test-v360.mjs test-v370.mjs",
+        "audit:release": "node scripts/audit.mjs",
+        "build:release": "node scripts/build-release.mjs"
+    },
+    "dependencies": {
+        "qrcode": "1.5.4",
+        "yaml": "2.9.1",
+        "yauzl": "3.4.0",
+        "yazl": "3.3.1"
+    },
+    "license": "GPL-3.0-only",
+    "private": true,
+    "description": "Portable local-content karaoke player, editor and scoring"
+}

@@ -1,0 +1,205 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#toast {
+    z-index: 2147483647;
+    inset: auto auto 24px 50%;
+    margin: 0;
+    max-width: min(90vw, 780px);
+    border: 0;
+    box-shadow: 0 8px 35px #0009;
+    pointer-events: none;
+    color: #181725;
+    background: #fff4fa;
+}
+#toast:popover-open {
+    display: block;
+}
+#toast::backdrop {
+    background: transparent;
+    pointer-events: none;
+}
+.search-mode-buttons {
+    display: flex;
+    gap: 8px;
+    margin: 10px 0 14px;
+}
+.search-mode-buttons button {
+    flex: 1;
+    font-size: 14px;
+    min-height: 45px;
+}
+.search-mode-buttons button.selected {
+    background: #9d3559;
+    border-color: #ec709b;
+}
+#keyboard .keyboard-search {
+    grid-column: span 3;
+    font-size: 18px;
+}
+#runSearch {
+    padding: 10px 14px;
+}
+.search-results-layout {
+    min-width: 0;
+}
+.show-recommendations .search-results-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+#recommendations {
+    min-width: 0;
+    padding: 15px;
+    border-radius: 12px;
+    background: #201f2d;
+    border: 1px solid #42344d;
+}
+#recommendations h3 {
+    margin: 0;
+    font-size: 19px;
+}
+#recommendations .row {
+    margin: 0;
+}
+#refreshRecommendations {
+    font-size: 11px;
+    padding: 7px;
+}
+#recommendationList {
+    display: grid;
+    gap: 10px;
+}
+.recommendation-card {
+    border: 1px solid #4b3e58;
+    background: #2e253b;
+    border-radius: 10px;
+    padding: 14px;
+    min-width: 0;
+}
+.recommendation-card > b {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+.recommendation-card .artist-link {
+    font-size: 12px;
+    min-height: 0;
+}
+.recommendation-card > button.primary {
+    width: 100%;
+    margin-top: 10px;
+    padding: 10px;
+    font-size: 12px;
+}
+.recommendation-card small {
+    display: block;
+    color: #baadcb;
+    font-size: 11px;
+}
+.cue-row {
+    grid-template-columns: 24px 110px 110px minmax(100px, 1fr) 52px;
+}
+.cue-row .cue-delete {
+    font-size: 12px;
+    padding: 8px;
+    min-height: 35px;
+    background: #522e3b;
+}
+#undoCueDelete {
+    font-size: 12px;
+}
+.touch-mode .show-recommendations #library {
+    grid-template-columns: minmax(0, 1fr);
+}
+.touch-mode .search-mode-buttons button {
+    font-size: 22px;
+    min-height: 58px;
+}
+.touch-mode #recommendations {
+    padding: 22px;
+}
+.touch-mode .recommendation-card > b {
+    font-size: 23px;
+}
+.touch-mode .recommendation-card .artist-link {
+    font-size: 17px;
+}
+.touch-mode .recommendation-card > button.primary {
+    min-height: 45px;
+    font-size: 18px;
+}
+.touch-mode .recommendation-card small {
+    font-size: 14px;
+}
+.touch-mode #keyboard .keyboard-search {
+    font-size: 24px;
+}
+.song-actions {
+    flex-wrap: wrap;
+}
+body.recommendations-visible:not(.touch-mode):not(.dual-mode) main {
+    grid-template-columns: minmax(440px, 48%) minmax(0, 1fr);
+}
+.search-results-layout #library {
+    min-width: 0;
+}
+#artistProfile {
+    scroll-margin-top: 90px;
+}
+@media (max-width: 850px) {
+    body.recommendations-visible:not(.touch-mode):not(.dual-mode) main {
+        display: flex;
+        flex-direction: column-reverse;
+    }
+    .show-recommendations .search-results-layout {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+        gap: 10px;
+    }
+    .touch-mode #recommendations {
+        padding: 12px;
+    }
+    .touch-mode .recommendation-card > b {
+        font-size: 18px;
+    }
+    .cue-row {
+        grid-template-columns: 20px 85px 85px minmax(85px, 1fr) 45px;
+    }
+    .cue-row input {
+        padding: 7px 4px;
+    }
+    .cue-row button {
+        padding: 6px 3px !important;
+    }
+}
+@media (max-width: 480px) {
+    .show-recommendations .search-results-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .cue-row {
+        grid-template-columns: 20px 1fr 1fr 45px;
+    }
+    .cue-row input[data-part='text'] {
+        grid-row: 2;
+        grid-column: 2 / 5;
+    }
+    .cue-row button {
+        grid-column: 4;
+        grid-row: 1;
+    }
+}
+#standbyVideo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    z-index: 0;
+}
+#runSearch {
+    white-space: nowrap;
+    flex: 0 0 auto;
+    min-width: 64px;
+}
+.search input {
+    flex: 1;
+    min-width: 0;
+}

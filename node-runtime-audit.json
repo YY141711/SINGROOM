@@ -1,0 +1,12 @@
+{
+    "version": "24.19.0",
+    "platform": "win-x64",
+    "status": "verified-official-file",
+    "sha256": "3602f2bb1a10f2cbab4c36886218a33c1ab3db87290e73b033c46c77147d0237",
+    "expectedSha256": "3602f2bb1a10f2cbab4c36886218a33c1ab3db87290e73b033c46c77147d0237",
+    "officialChecksums": "https://nodejs.org/dist/v24.19.0/SHASUMS256.txt",
+    "source": "https://nodejs.org/dist/v24.19.0/node-v24.19.0.tar.xz",
+    "licenseSha256": "148eacf7863ef4329224a29398623077200a27194aa075569faf4a0a85566ca5",
+    "auditDate": "2026-10-11",
+    "limits": "HTTPS checksum comparison; detached OpenPGP signature not independently verified."
+}

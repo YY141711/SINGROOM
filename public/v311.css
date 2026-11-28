@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+.touch-mode .home-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.touch-mode .home-grid > button {
+    grid-column: span 2;
+}
+.touch-mode .home-grid > button[data-search] {
+    grid-column: span 3;
+}
+.touch-mode .home-grid > .home-history {
+    grid-column: span 2;
+    min-height: 22vh;
+    flex-direction: column;
+    gap: 0;
+}
+@media (max-width: 650px) {
+    .touch-mode .home-grid {
+        gap: 10px;
+    }
+    .touch-mode .home-grid > button {
+        font-size: clamp(12px, 2.8vw, 18px);
+        padding: 10px 4px;
+        min-height: 18vh;
+    }
+}

@@ -1,0 +1,1410 @@
+import { t as uiText } from './i18n.js';
+// SPDX-License-Identifier: GPL-3.0-only
+import { restoreSeparatedVideo } from './editor-media.js';
+import { selectOutput, userMessage } from './user-errors.js';
+import {
+    pitchColor,
+    introductionBeforeAudio,
+    combineResults,
+    bgmTracks,
+    shiftScore,
+} from './performance-model.js';
+import { drawTechnique } from './technique-marks.js';
+import { activeMicrophones, recordMicActivity } from './mic-latency-model.js';
+import { AutoMicLatency } from './auto-latency.js';
+import { mixValue } from './song-info-model.js';
+import { recognizedNotes, melodyCenter } from './timeline-model.js';
+import { GuideAudio } from './guide-audio.js';
+import { guideAvailability, initialMelodyVolume } from './guide-model.js';
+import { renderRolling } from './rolling-lyrics.js';
+import { openMicrophone, analyzeMicrophone, captureSongTime, noteAt } from './microphone.js';
+import { resultHTML, animateResults } from './results.js';
+import { AiRecording } from './ai-recording.js';
+import { scorableReference } from './scoring-policy.js';
+import { beginAiAnalysis, aiResultHTML } from './ai-scoring-ui.js';
+export { resultHTML } from './results.js';
+import { keyValue, queueEntry, moveReservation, captionFrame } from './room-model.js';
+import { progressAt, hasTimes } from './alignment-model.js';
+import { $, db, api, change, toast } from './shared.js';
+import { pitch, evaluate, noteName, scoringPitch } from './engine.js';
+import { esc, effectiveCues, captionAt, captionProgress, vocalBounds, rubyHTML } from './model.js';
+const colors = ['#ff70aa', '#65c7ff', '#ffe079', '#be95ff'],
+    media = $('media'),
+    visual = $('visual'),
+    bg = $('background');
+
+export class Player {
+    constructor(onState) {
+        this.onState = onState;
+        this.tempo = 1;
+        this.mix = {
+            tempo: 1,
+            audio: db.settings.volume ?? 0.8,
+            guide: db.settings.guideVolume ?? 0.18,
+            melody: db.settings.melodyVolume ?? 0.18,
+            mic: db.settings.micVolume ?? (db.settings.echoEnabled ? 0.18 : 0),
+            echo: db.settings.echoEnabled ? (db.settings.echoLevel ?? 0.18) : 0,
+        };
+        this.guideMedia = new Audio();
+        this.guideMedia.onerror = () => {
+            if (this.guideEnabled) toast(uiText('player.e3a040335f48'));
+        };
+        this.bgm = new Audio();
+        this.bgm.loop = true;
+        this.bgmIndex = 0;
+        this.bgm.onended = () => {
+            if (this.phase === 'idle') {
+                this.bgmIndex++;
+                this.playBgm('standby');
+            }
+        };
+        this.userId = 'guest';
+        this.guideEnabled = false;
+        this.phase = 'idle';
+        this.queue = [];
+        this.song = null;
+        this.key = 0;
+        this.singers = [];
+        this.serial = 0;
+        this.lastSample = 0;
+        this.lastMetric = 0;
+        this.lastSync = 0;
+        this.lastPublish = 0;
+        this.confirmResolve = null;
+        this.frame = 0;
+        media.onended = () => {
+            if (this.phase === 'playing' && !this.preparingPitch) this.finish(true, true, true);
+        };
+        media.onerror = () => {
+            if (this.phase === 'playing' && !this.preparingPitch)
+                this.fail(uiText('player.ad8f7557b8ef'));
+        };
+        visual.onerror = () => toast(uiText('player.48033c6ec81a'));
+        this.standby();
+        requestAnimationFrame((n) => this.tick(n));
+    }
+    state() {
+        return {
+            phase: this.phase,
+            queue: this.queue,
+            songId: this.song?.id || null,
+            title: this.song?.title || '',
+            time: this.time(),
+            duration: this.duration(),
+            key: this.key,
+            scoring: db.settings.scoring !== false,
+            userId: this.userId,
+            resultPaused: Boolean(this.resultPaused),
+            offsets: {
+                lyric: this.song?.lyricOffset || 0,
+                video: this.song?.visual?.offset || 0,
+                score: this.song?.scoreOffset || 0,
+            },
+            mix: { ...this.mix, tempo: this.tempo },
+            guideEnabled: this.guideEnabled,
+            guideAvailability: guideAvailability(this.song, this.phase),
+        };
+    }
+    lineup() {
+        const visible =
+            this.lineupVisible !== false &&
+            ['preparing', 'intro'].includes(this.phase) &&
+            this.song;
+        $('lineupCard').hidden = !visible;
+        if (!visible) return;
+        $('idle').hidden = true;
+        $('lineupTitle').textContent = this.song.title;
+        $('lineupArtist').textContent = this.song.artist || uiText('player.fa3d7f5db4de');
+        $('lineupList').innerHTML =
+            this.queue
+                .slice(0, 5)
+                .map(
+                    (e) =>
+                        '<li>' +
+                        esc(
+                            db.songs.find((s) => s.id === e.songId)?.title ||
+                                uiText('player.d758cf179dd6'),
+                        ) +
+                        ' <small>' +
+                        esc(
+                            db.songs.find((s) => s.id === e.songId)?.artist ||
+                                uiText('player.fa3d7f5db4de'),
+                        ) +
+                        '</small></li>',
+                )
+                .join('') || uiText('player.2417b89df01c');
+    }
+    publish() {
+        this.lineup();
+        this.onState(this.state());
+    }
+    async darken(token) {
+        const overlay = $('stageBlackout');
+        this.blackoutToken = token;
+        overlay.hidden = false;
+        const current = await this.transition(1, token);
+        if (this.blackoutToken === token) overlay.hidden = true;
+        return current;
+    }
+    async transition(seconds, token) {
+        await new Promise((resolve) => {
+            this.introResolve = resolve;
+            this.timer = setTimeout(resolve, seconds * 1000);
+        });
+        this.introResolve = null;
+        return token === this.serial;
+    }
+    usesYoutubeClock() {
+        return false;
+    }
+    time() {
+        if (!this.song) return 0;
+        return this.usesYoutubeClock() ? this.yt?.getCurrentTime?.() || 0 : media.currentTime || 0;
+    }
+    duration() {
+        if (!this.song) return 0;
+        return this.usesYoutubeClock()
+            ? this.yt?.getDuration?.() || 0
+            : Number.isFinite(media.duration)
+              ? media.duration
+              : 0;
+    }
+    playing() {
+        return (
+            this.phase === 'playing' &&
+            (this.usesYoutubeClock() ? this.yt?.getPlayerState?.() === 1 : !media.paused)
+        );
+    }
+    async audio() {
+        if (!this.ctx) {
+            this.ctx = new AudioContext();
+            await this.ctx.audioWorklet.addModule('pitch-worklet.js');
+            this.shift = new AudioWorkletNode(this.ctx, 'key-shift', { outputChannelCount: [2] });
+            this.guideAudio = new GuideAudio(this.ctx);
+            this.guideShift = new AudioWorkletNode(this.ctx, 'key-shift', {
+                outputChannelCount: [2],
+            });
+            this.ctx
+                .createMediaElementSource(this.guideMedia)
+                .connect(this.guideShift)
+                .connect(this.ctx.destination);
+            this.ctx
+                .createMediaElementSource(media)
+                .connect(this.shift)
+                .connect(this.ctx.destination);
+        }
+        await this.ctx.resume();
+        await selectOutput(this.ctx, db.settings.output || '', toast);
+    }
+    async microphones(token) {
+        this.singers = [];
+        await this.audio();
+        this.aiEnabled = false;
+        if (this.scoring && db.settings.aiScoring === true) {
+            try {
+                const status = await api('/api/ai-scoring/status');
+                if (token !== this.serial) return;
+                this.aiEnabled = status.ready;
+                if (!status.ready) toast(uiText('ai.notReady'));
+            } catch {
+                toast(uiText('ai.notReady'));
+            }
+        }
+        if (token !== this.serial) return;
+        const used = new Set();
+        for (const [index, id] of (
+            db.settings.mics || [db.settings.mic || '', 'off', 'off', 'off']
+        ).entries()) {
+            if (index > 3 || id === 'off') continue;
+            try {
+                let mic;
+                mic = await openMicrophone(this.ctx, id, db.settings, index, (data) => {
+                    if (mic && token === this.serial) this.capture(mic, data);
+                });
+                const actual = mic.settings.deviceId || id;
+                if (token !== this.serial || used.has(actual)) {
+                    mic.stop();
+                    if (token !== this.serial) return;
+                    toast(uiText('player.18708ecfdebf'));
+                    continue;
+                }
+                used.add(actual);
+                mic.autoLatency = new AutoMicLatency(mic.latency);
+                mic.lastSound = -Infinity;
+                mic.hadSound = false;
+                if (this.aiEnabled) mic.aiRecording = new AiRecording();
+                this.singers.push(mic);
+            } catch (e) {
+                toast(uiText('player.82db38e24ffc') + (index + 1) + '：' + e.message);
+            }
+        }
+        if (!this.singers.length) {
+            this.scoring = false;
+            toast(uiText('player.142f24f555d3'));
+        }
+        this.updateMicLegend();
+    }
+    capture(m, { samples, audioTime }) {
+        if (!this.scoring || !this.playing()) return;
+        const outputDelay = this.usesYoutubeClock()
+                ? 0
+                : (this.ctx.outputLatency || 0) +
+                  (this.ctx.baseLatency || 0) +
+                  (this.key ? 0.035 : 0),
+            at = captureSongTime(
+                this.time(),
+                this.ctx.currentTime,
+                audioTime,
+                samples.length,
+                this.ctx.sampleRate,
+                m.latency,
+                outputDelay,
+                this.tempo,
+            );
+        if (at < 0 || (m.frames.length && at <= m.frames.at(-1).t)) return;
+        m.aiRecording?.add(samples, this.ctx.sampleRate, at, this.tempo, this.key);
+        const i = noteAt(
+                this.song.notes,
+                at,
+                db.settings.scoringPolicy?.referenceConfidence ?? 0.5,
+            ),
+            target = i < 0 ? null : this.song.notes[i].midi + this.key,
+            p =
+                i < 0
+                    ? {
+                          midi: null,
+                          rms: Math.sqrt(samples.reduce((s, x) => s + x * x, 0) / samples.length),
+                          confidence: 0,
+                      }
+                    : analyzeMicrophone(m, samples, this.ctx.sampleRate, db.settings, target);
+        if (db.settings.autoMicLatency === true && i >= 0) {
+            const baseTime = captureSongTime(
+                this.time(),
+                this.ctx.currentTime,
+                audioTime,
+                samples.length,
+                this.ctx.sampleRate,
+                0,
+                outputDelay,
+                this.tempo,
+            );
+            m.latency = m.autoLatency.update(
+                baseTime,
+                p,
+                this.song.notes,
+                this.key,
+                this.tempo,
+                db.settings.octaveScoring !== false,
+            );
+        }
+        recordMicActivity(m, p.rms, this.time(), Number(db.settings.gate) || 0.015);
+        m.activity?.observe(at, p.rms, Number(db.settings.gate) || 0.015);
+        this.updateMicLegend();
+        if (i < 0) {
+            m.last = null;
+            m.display.reset();
+            m.tracker.reset();
+            return;
+        }
+        const displayMidi = m.display.update(
+            scoringPitch(p.displayMidi ?? p.midi, target, db.settings.octaveScoring !== false),
+        );
+        m.last =
+            p.midi === null
+                ? null
+                : p.midi +
+                  displayMidi -
+                  scoringPitch(p.midi, target, db.settings.octaveScoring !== false);
+        m.frames.push({
+            displayMidi,
+            t: at,
+            midi: p.midi,
+            rawMidi: p.rawMidi,
+            uncertain: p.uncertain,
+            rms: p.rms,
+            confidence: p.confidence,
+            target,
+            noteIndex: i,
+        });
+    }
+    updateMicLegend() {
+        const active = activeMicrophones(this.singers, this.time());
+        const html = this.singers
+            .map((m) => {
+                const on = active.includes(m),
+                    delta = Math.round(m.latency - m.autoLatency.initial);
+                return (
+                    '<span style="color:' +
+                    colors[m.index] +
+                    ';opacity:' +
+                    (on ? 1 : 0.4) +
+                    '">● MIC ' +
+                    (m.index + 1) +
+                    ' · ' +
+                    (on
+                        ? uiText('player.02610634f3de') + (delta > 0 ? '+' : '') + delta + 'ms'
+                        : uiText('player.7fe19804676e')) +
+                    '</span>'
+                );
+            })
+            .join('　');
+        if ($('micLegend').innerHTML !== html) $('micLegend').innerHTML = html;
+    }
+    stopMic() {
+        for (const m of this.singers) m.stop();
+    }
+    stopMedia() {
+        this.bgmTicket = (this.bgmTicket || 0) + 1;
+        this.guideAudio?.stop();
+        this.guideMedia?.pause();
+        this.bgm?.pause();
+        $('standbyVideo').pause();
+        media.pause();
+        visual.pause();
+        bg.pause();
+        this.yt?.pauseVideo?.();
+        this.ytVisual?.pauseVideo?.();
+    }
+    hideMedia() {
+        for (const id of [
+            'media',
+            'visual',
+            'background',
+            'ytAudioWrap',
+            'ytVisualWrap',
+            'standbyVideo',
+        ])
+            $(id).hidden = true;
+    }
+    standby() {
+        $('stageBlackout').hidden = true;
+        $('rollingLyrics').innerHTML = '';
+        this.phase = 'idle';
+        this.controlNotice('');
+        this.resultPaused = false;
+        this.playBgm('standby');
+        this.song = null;
+        this.hideMedia();
+        $('titleCard').hidden = true;
+        $('pitchArea').hidden = true;
+        $('stageResult').hidden = true;
+        $('lyricBase').textContent = '';
+        $('lyricSung').textContent = '';
+        $('wordLyrics').textContent = '';
+        $('nextLyric').textContent = '';
+        $('idle').hidden = false;
+        $('stage').classList.remove('performing');
+        this.publish();
+        this.startStandbyVideo().catch((e) => toast(e.message));
+    }
+    async startStandbyVideo() {
+        const token = this.serial,
+            clips = (await api('/api/standby-videos')).filter(
+                (c) => db.settings.standbyVideos?.[c.url]?.enabled !== false,
+            );
+        if (this.phase !== 'idle' || token !== this.serial || !clips.length) return;
+        let index = 0,
+            failures = 0;
+        const video = $('standbyVideo');
+        const next = () => {
+            if (this.phase !== 'idle' || token !== this.serial) return;
+            video.src = clips[index].url;
+            video.muted = false;
+            video.volume = Math.max(
+                0,
+                Math.min(
+                    1,
+                    (db.settings.volume ?? 0.8) *
+                        (db.settings.standbyVideos?.[clips[index].url]?.volume ?? 1),
+                ),
+            );
+            this.standbyClipUrl = clips[index].url;
+            this.bgmTicket = (this.bgmTicket || 0) + 1;
+            this.bgm.pause();
+            video.hidden = false;
+            $('idle').hidden = true;
+            video
+                .play()
+                .then(() => {
+                    setTimeout(() => {
+                        if (
+                            this.phase === 'idle' &&
+                            token === this.serial &&
+                            !video.mozHasAudio &&
+                            !video.webkitAudioDecodedByteCount &&
+                            !video.audioTracks?.length
+                        )
+                            this.playBgm('standby');
+                    }, 900);
+                })
+                .catch(() => {
+                    video.hidden = true;
+                    $('idle').hidden = false;
+                    this.playBgm('standby');
+                });
+        };
+        video.onended = () => {
+            index = (index + 1) % clips.length;
+            failures = 0;
+            next();
+        };
+        video.onerror = () => {
+            if (this.phase !== 'idle' || token !== this.serial) return;
+            if (++failures >= clips.length) {
+                video.hidden = true;
+                $('idle').hidden = false;
+                toast(uiText('player.5af6272d1e02'));
+                return;
+            }
+            index = (index + 1) % clips.length;
+            next();
+        };
+        next();
+    }
+    async verify(source) {
+        if (source.type !== 'file' || !/^\/(media|backgrounds)\//.test(source.url || ''))
+            throw Error(uiText('player.4d6d75034f73'));
+        return source;
+    }
+    async start(input, options = {}) {
+        if (!input) return;
+        clearTimeout(this.timer);
+        if (this.phase !== 'idle') await this.finish(false, false);
+        const token = ++this.serial;
+        this.tempo = 1;
+        this.mix.tempo = 1;
+        this.guideCenter = undefined;
+        this.guideDrawTime = undefined;
+        this.durationSaved = false;
+        this.youtubeLocalAudio = false;
+        this.preparingPitch = false;
+        this.lineupVisible = true;
+        this.phase = 'preparing';
+        this.controlNotice('');
+        this.song = restoreSeparatedVideo(input);
+        this.userId = options.userId || 'guest';
+        this.guideEnabled = options.guide !== false;
+        this.mix.guide =
+            this.guideEnabled && Number.isFinite(options.guideLevel)
+                ? mixValue('guide', options.guideLevel)
+                : (db.settings.guideVolume ?? 0.18);
+        this.lastGuideSetting = db.settings.guideVolume;
+        this.mix.melody = initialMelodyVolume(this.song, options, db.settings);
+        this.lastMelodySetting = db.settings.melodyVolume;
+        this.bgm.pause();
+        $('rollingLyrics').innerHTML = '';
+        this.key = keyValue(options.key ?? input.defaultKey);
+        this.publish();
+        try {
+            if (!(await this.darken(token))) return;
+            let s = this.song;
+            const source = await this.verify(s, uiText('player.a2902b1e557c'), s);
+            if (token !== this.serial) return;
+            if (!source) {
+                this.standby();
+                await this.next();
+                return;
+            }
+            Object.assign(s, { type: source.type, url: source.url, videoId: source.videoId });
+            if (s.url !== input.url || s.visual?.url !== input.visual?.url)
+                await change('song', { song: s });
+            this.cues = s.lyricMode === 'off' || s.lyricMode === 'native' ? [] : effectiveCues(s);
+            this.bounds = vocalBounds({
+                ...s,
+                ...(s.lyricMode === 'off' ? { cues: [], lyricText: '' } : {}),
+            });
+            $('rollingLyrics').style.left = (s.subtitleLayout?.x ?? 50) + '%';
+            $('rollingLyrics').style.right = 'auto';
+            $('rollingLyrics').style.bottom = (s.subtitleLayout?.bottom ?? 3) + '%';
+            this.captionKey = null;
+            this.scoring = db.settings.scoring !== false && Boolean(s.notes?.length);
+            this.singers = [];
+            this.stopMedia();
+            this.hideMedia();
+            $('idle').hidden = true;
+            $('stageResult').hidden = true;
+            $('pitchArea').hidden = true;
+            $('lyricBase').textContent = '';
+            $('lyricSung').textContent = '';
+            $('wordLyrics').textContent = '';
+            $('nextLyric').textContent = '';
+            $('stage').classList.add('performing');
+            $('range').textContent = '—';
+            for (const id of ['scoop', 'turn', 'vibrato', 'fall']) $(id).textContent = '0';
+            this.card();
+            $('titleCard').hidden = true;
+            await this.audio();
+            this.shift.parameters.get('semitones').value = this.key;
+            media.src = s.url;
+            media.volume = db.settings.volume ?? 0.8;
+            media.load();
+            if (token !== this.serial) return;
+            const separate = s.visual && s.visual.type !== 'same';
+            $('ytAudioWrap').classList.toggle('accompaniment-small', Boolean(separate));
+            if (s.visual?.type === 'file') {
+                await this.verify(s.visual);
+                visual.src = s.visual.url;
+                visual.load();
+            } else if (
+                s.visual?.type === 'background' ||
+                (s.type === 'file' && /\.(mp3|wav|ogg|m4a)$/i.test(s.url))
+            ) {
+                const choices = await api('/api/backgrounds'),
+                    b = choices.find((b) => b.category === s.category);
+                if (b) {
+                    bg.src = b.url;
+                    bg.load();
+                } else bg.removeAttribute('src');
+            }
+            if (token !== this.serial) return;
+            if (s.guideVocal?.url) {
+                await this.audio();
+                this.guideMedia.src = s.guideVocal.url;
+                this.guideMedia.load();
+            } else this.guideMedia.removeAttribute('src');
+            if (this.guideEnabled) await this.audio();
+            this.applyMix();
+            if (this.scoring || this.mix.echo > 0 || this.mix.mic > 0)
+                await this.microphones(token);
+            this.applyMix();
+            if (token !== this.serial) return;
+            this.phase = 'intro';
+            this.publish();
+            if (!(await this.transition(3, token))) return;
+            if (!(await this.darken(token))) return;
+            this.lineupVisible = false;
+            $('lineupCard').hidden = true;
+            this.card();
+            const preRoll = introductionBeforeAudio(this.cues, s.lyricMode === 'native');
+            $('rollingLyrics').hidden = true;
+            if (preRoll) {
+                this.publish();
+                if (!(await this.transition(4, token))) return;
+                $('titleCard').hidden = true;
+            }
+            this.titleUntil = preRoll ? 0 : performance.now() + 4000;
+            this.phase = 'playing';
+            $('lineupCard').hidden = true;
+            media.hidden = Boolean(separate);
+            await media.play();
+            if (s.visual?.type === 'file') {
+                visual.hidden = false;
+                visual.currentTime = Math.max(0, s.visual.offset || 0);
+                await visual.play().catch(() => toast(uiText('player.3b7df2e944f8')));
+            } else if (
+                bg.getAttribute('src') &&
+                (s.visual?.type === 'background' || /\.(mp3|wav|ogg|m4a)$/i.test(s.url))
+            ) {
+                bg.hidden = false;
+                bg.play().catch(() => {});
+            }
+            if (token !== this.serial) return;
+            this.applyMix();
+            this.syncGuide(true);
+            $('remoteHint').textContent = uiText('player.ab8431cb09e6');
+            $('pitchArea').hidden = !this.scoring;
+            this.publish();
+        } catch (e) {
+            if (token === this.serial) this.fail(e.message);
+        }
+    }
+    card() {
+        $('cardTitle').textContent = this.song.title;
+        $('cardArtist').textContent = this.song.artist || '';
+        $('cardMeta').textContent = [
+            this.song.composer ? uiText('player.833a9526674a') + this.song.composer : '',
+            this.song.year ? this.song.year + uiText('player.62ef900a8f5d') : '',
+        ]
+            .filter(Boolean)
+            .join(' · ');
+        $('cardAuthors').textContent = [
+            this.song.lyricist ? uiText('player.bdb5f6945802') + this.song.lyricist : '',
+            this.song.composer ? uiText('player.54ab28c731fb') + this.song.composer : '',
+        ]
+            .filter(Boolean)
+            .join('\n');
+        $('titleCard').hidden = false;
+    }
+    fail(message) {
+        toast(message);
+        clearTimeout(this.timer);
+        this.introResolve?.();
+        this.introResolve = null;
+        this.serial++;
+        this.stopMedia();
+        this.stopMic();
+        this.standby();
+    }
+    async finish(show = true, advance = true, natural = false) {
+        if (this.phase === 'idle') return;
+        if (show && ['ending', 'results'].includes(this.phase)) return;
+        clearTimeout(this.timer);
+        const finishToken = ++this.serial;
+        this.introResolve?.();
+        this.introResolve = null;
+        this.confirmResolve?.();
+        this.stopMedia();
+        this.hideMedia();
+        this.controlNotice('');
+        this.stopMic();
+        const s = this.song,
+            phase = this.phase;
+        this.phase = 'ending';
+        const results =
+            this.scoring && phase === 'playing'
+                ? activeMicrophones(this.singers, 0, true).map((m) => ({
+                      mic: m.index + 1,
+                      result: evaluate(
+                          m.frames,
+                          s.notes,
+                          this.key,
+                          db.settings.octaveScoring !== false,
+                          {
+                              policy: db.settings.scoringPolicy,
+                              onsets: m.activity?.times,
+                              processing: m.processing?.count
+                                  ? {
+                                        meanMs: m.processing.totalMs / m.processing.count,
+                                        maxMs: m.processing.maxMs,
+                                        windowMs: (4096 / this.ctx.sampleRate) * 1000,
+                                        hopMs: 40,
+                                    }
+                                  : null,
+                          },
+                      ),
+                  }))
+                : [];
+        const historyId = crypto.randomUUID();
+        if (s && phase === 'playing')
+            await change('history', {
+                entry: {
+                    id: historyId,
+                    songId: s.id,
+                    userId: this.userId,
+                    song: s.title,
+                    artist: s.artist || '',
+                    date: new Date().toISOString(),
+                    results,
+                },
+            });
+        const aiItems = [];
+        const paintAi = (items) => {
+            aiItems.splice(0, aiItems.length, ...items);
+            if (this.serial !== finishToken || this.phase !== 'results') return;
+            const target = $('stageAiResults');
+            if (target) {
+                const expanded = new Set(
+                    [...target.querySelectorAll('[data-ai-mic] details[open]')].map(
+                        (el) => el.closest('[data-ai-mic]').dataset.aiMic,
+                    ),
+                );
+                target.innerHTML = aiResultHTML(items);
+                for (const element of target.querySelectorAll('[data-ai-mic] details'))
+                    element.open = expanded.has(element.closest('[data-ai-mic]').dataset.aiMic);
+            }
+        };
+        const startAi = () => {
+            if (this.aiEnabled && natural && show && results.length) {
+                const active = new Set(results.map((r) => r.mic));
+                beginAiAnalysis({
+                    historyId,
+                    singers: this.singers.filter((m) => active.has(m.index + 1)),
+                    notes: s.notes.map((n) => ({ ...n })),
+                    device: db.settings.aiScoringDevice || 'cpu',
+                    octaves: db.settings.octaveScoring !== false,
+                    gate: Number(db.settings.gate) || 0.015,
+                    policy: db.settings.scoringPolicy,
+                    onUpdate: paintAi,
+                });
+            } else for (const m of this.singers) delete m.aiRecording;
+        };
+        if (!natural || !show || !results.length) startAi();
+        if (finishToken !== this.serial) return;
+        if (!(await this.darken(finishToken))) return;
+        $('rollingLyrics').innerHTML = '';
+        this.hideMedia();
+        $('titleCard').hidden = true;
+        $('lineupCard').hidden = true;
+        $('pitchArea').hidden = true;
+        $('lyricBase').textContent = '';
+        $('lyricSung').textContent = '';
+        $('wordLyrics').textContent = '';
+        $('nextLyric').textContent = '';
+        if (show && natural) {
+            this.card();
+            this.publish();
+            if (!(await this.transition(4, finishToken))) return;
+            $('titleCard').hidden = true;
+        }
+        if (show && results.length) {
+            if (!(await this.darken(finishToken))) return;
+            this.phase = 'results';
+            $('stageResult').hidden = false;
+            $('stageResult').innerHTML =
+                '<div class="result-heading"><h2>' +
+                esc(s.title) +
+                '</h2><p>' +
+                esc(s.artist || '') +
+                uiText('player.d67c6852af6c') +
+                (db.settings.resultGrouping === 'combined'
+                    ? [{ mic: uiText('player.08b602275aee'), result: combineResults(results) }]
+                    : results
+                )
+                    .map(
+                        (r) =>
+                            '<section><h3 style="color:' +
+                            (colors[r.mic - 1] || colors[0]) +
+                            '">' +
+                            (r.mic === '全体' ? uiText('player.08b602275aee') : 'MIC ' + r.mic) +
+                            '</h3>' +
+                            resultHTML(r.result, s.notes, this.key) +
+                            '</section>',
+                    )
+                    .join('') +
+                '<div id="stageAiResults">' +
+                aiResultHTML(aiItems) +
+                '</div>' +
+                uiText('player.c1066e48ef47');
+            animateResults($('stageResult'));
+            this.playBgm('result');
+            this.publish();
+            // Display the ordinary result before starting optional asynchronous inference.
+            startAi();
+            if (
+                !(await this.resultWait(
+                    Math.max(1, Number(db.settings.resultSeconds) || 30),
+                    finishToken,
+                ))
+            )
+                return;
+        }
+        if (!(await this.darken(finishToken))) return;
+        this.standby();
+        if (advance) await this.next();
+    }
+    async playBgm(kind) {
+        const ticket = (this.bgmTicket = (this.bgmTicket || 0) + 1);
+        if (
+            (kind === 'standby' && this.phase !== 'idle') ||
+            (kind === 'result' && this.phase !== 'results')
+        )
+            return;
+        const phase = this.phase;
+        const tracks = bgmTracks(db.settings, kind),
+            track = tracks[(this.bgmIndex || 0) % Math.max(1, tracks.length)],
+            url = track?.url;
+        this.bgmTrackVolume = track?.volume ?? 1;
+        this.bgm.loop = kind === 'result' || tracks.length < 2;
+        if (!url) {
+            this.bgm.pause();
+            this.bgm.removeAttribute('src');
+            this.bgm.load?.();
+            return;
+        }
+        if (this.bgm.getAttribute('src') !== url) this.bgm.src = url;
+        this.bgm.volume = Math.max(
+            0,
+            Math.min(1, Number(db.settings.bgmVolume ?? 0.25) * (this.bgmTrackVolume ?? 1)),
+        );
+        await selectOutput(this.bgm, db.settings.output || '', toast);
+        if (this.phase === phase && ticket === this.bgmTicket) {
+            if (kind === 'result') this.bgm.currentTime = 0;
+            this.bgm.play().catch(() => {
+                this.bgmGesture = true;
+                toast(uiText('player.59ba45991f84'));
+            });
+        }
+    }
+    async resultWait(seconds, token) {
+        this.resultRemaining = seconds * 1000;
+        this.resultPaused = false;
+        await new Promise((resolve) => {
+            this.introResolve = resolve;
+            this.resultStarted = performance.now();
+            this.timer = setTimeout(resolve, this.resultRemaining);
+        });
+        this.introResolve = null;
+        return token === this.serial;
+    }
+    toggleResultHold() {
+        if (this.resultPaused) {
+            this.resultStarted = performance.now();
+            this.timer = setTimeout(() => this.introResolve?.(), this.resultRemaining);
+        } else {
+            clearTimeout(this.timer);
+            this.resultRemaining = Math.max(
+                0,
+                this.resultRemaining - (performance.now() - this.resultStarted),
+            );
+        }
+        this.resultPaused = !this.resultPaused;
+        if ($('resultHoldHint'))
+            $('resultHoldHint').textContent = this.resultPaused
+                ? uiText('player.2a14f6990839')
+                : uiText('player.1485b1f21634');
+        this.publish();
+    }
+    async next() {
+        if (this.phase !== 'idle') return;
+        while (this.queue.length) {
+            const entry = this.queue.shift(),
+                s = db.songs.find((s) => s.id === entry.songId);
+            this.publish();
+            if (s) {
+                await this.start(s, {
+                    key: entry.key,
+                    userId: entry.userId,
+                    guide: entry.guide,
+                    guideLevel: entry.guideLevel,
+                });
+                break;
+            }
+        }
+    }
+    seek(t) {
+        if (this.phase !== 'playing') return;
+        t = Math.max(0, Math.min(this.duration() || Infinity, t));
+        for (const m of this.singers) {
+            m.aiRecording?.truncate(t);
+            m.activity?.truncate(t);
+            m.frames = m.frames.filter((f) => f.t < t);
+            m.lastSound = -Infinity;
+            m.tracker.reset();
+            m.display.reset();
+        }
+        this.usesYoutubeClock() ? this.yt.seekTo(t, true) : (media.currentTime = t);
+        this.syncVisual(true);
+        this.syncGuide(true);
+    }
+    syncVisual(force = false) {
+        if (!this.song) return;
+        const target = Math.max(0, this.time() + (this.song.visual?.offset || 0));
+        if (this.song.visual?.type === 'file') {
+            if (visual.readyState && (force || Math.abs(visual.currentTime - target) > 0.3))
+                visual.currentTime = target;
+            if (this.playing() && visual.paused) visual.play().catch(() => {});
+            if (!this.playing()) visual.pause();
+        }
+    }
+    async command(cmd, value) {
+        if (this.preparingPitch && ['pause', 'rewind', 'forward', 'restart', 'seek'].includes(cmd))
+            return toast(uiText('player.e31d31a0d814'));
+        switch (cmd) {
+            case 'mix': {
+                const kind = value?.kind;
+                if (!['tempo', 'guide', 'melody', 'mic', 'audio', 'echo'].includes(kind)) return;
+                if (
+                    (kind === 'melody' && !guideAvailability(this.song, this.phase).melody) ||
+                    (kind === 'guide' && !guideAvailability(this.song, this.phase).vocal)
+                )
+                    return;
+                const level = mixValue(kind, value.value);
+                if (level === null) return;
+                if (kind === 'tempo') {
+                    this.setTempo(level);
+                    this.controlNotice(
+                        uiText('player.2cd43dacc6ea') + Math.round(this.tempo * 100) + '%',
+                    );
+                } else {
+                    this.mix[kind] = level;
+                    if (kind === 'guide') this.guideEnabled = level > 0;
+                    this.controlNotice(
+                        {
+                            audio: uiText('player.d02817fda640'),
+                            guide: uiText('player.89ca509da65f'),
+                            melody: uiText('player.51d8965cd7aa'),
+                            mic: uiText('player.1530b574fcfc'),
+                            echo: uiText('player.cf37446f5e6c'),
+                        }[kind] +
+                            ' ' +
+                            Math.round(level * 100),
+                    );
+                    this.publish();
+                    await change('settings', {
+                        settings: {
+                            volume: this.mix.audio,
+                            guideVolume: this.mix.guide,
+                            ...(kind === 'melody' ? { melodyVolume: this.mix.melody } : {}),
+                            micVolume: this.mix.mic,
+                            echoLevel: this.mix.echo,
+                            echoEnabled: this.mix.echo > 0,
+                        },
+                    });
+                    this.applyMix();
+                    this.syncGuide(true);
+                    if (
+                        (this.mix.mic > 0 || this.mix.echo > 0) &&
+                        this.phase === 'playing' &&
+                        !this.singers.length
+                    )
+                        await this.microphones(this.serial);
+                }
+                break;
+            }
+            case 'guideLevel': {
+                if (!guideAvailability(this.song, this.phase).vocal) return;
+                const level = Number(value);
+                if (![0, 0.18, 0.5].includes(level)) return;
+                this.mix.guide = level;
+                this.guideEnabled = level > 0;
+                if (this.guideEnabled) await this.audio();
+                this.applyMix();
+                this.syncGuide(true);
+                this.controlNotice(
+                    uiText('player.2e2be51fe7ab') +
+                        (level === 0
+                            ? uiText('player.01c2df03fd3f')
+                            : level === 0.18
+                              ? uiText('player.6a7339bb7597')
+                              : uiText('player.7d4ca7f48eff')),
+                );
+                break;
+            }
+            case 'guide':
+                if (!guideAvailability(this.song, this.phase).vocal) return;
+                this.guideEnabled = Boolean(value);
+                if (this.guideEnabled) await this.audio();
+                this.syncGuide(true);
+                break;
+            case 'play':
+                await this.start(
+                    db.songs.find(
+                        (s) => s.id === (typeof value === 'string' ? value : value.songId),
+                    ),
+                    { key: value?.key },
+                );
+                break;
+            case 'queue': {
+                const entry = queueEntry(value),
+                    song = db.songs.find((s) => s.id === entry.songId);
+                if (!song) return;
+                if (value?.priority) this.queue.unshift(entry);
+                else this.queue.push(entry);
+                this.publish();
+                toast(
+                    (value?.priority
+                        ? uiText('player.8141acf50cb1')
+                        : uiText('player.c9fb44b895c6')) +
+                        song.title +
+                        ' / ' +
+                        (song.artist || uiText('player.fa3d7f5db4de')),
+                );
+                if (this.phase === 'idle') await this.next();
+                break;
+            }
+            case 'remove': {
+                const at = this.queue.findIndex((e) => e.id === value);
+                if (at >= 0) {
+                    this.queue.splice(at, 1);
+                    toast(uiText('player.c3c5ce07982c'));
+                }
+                this.publish();
+                break;
+            }
+            case 'moveQueue':
+                if (moveReservation(this.queue, value.id, value.delta))
+                    toast(uiText('player.5021b3ce786b'));
+                this.publish();
+                break;
+            case 'next':
+                this.controlNotice(uiText('player.46730361c0d6'));
+                if (this.phase !== 'idle') await this.finish(false, false);
+                await this.next();
+                break;
+            case 'stop':
+                this.controlNotice(uiText('player.bd885900da0b'));
+                await this.finish(false, true);
+                break;
+            case 'pause':
+                if (this.phase === 'results') {
+                    this.toggleResultHold();
+                    break;
+                }
+                if (this.phase === 'idle') {
+                    await this.audio();
+                    this.playBgm('standby');
+                    this.startStandbyVideo();
+                    break;
+                }
+                if (this.phase !== 'playing') return;
+                if (this.playing()) {
+                    this.stopMedia();
+                } else {
+                    this.usesYoutubeClock() ? this.yt.playVideo() : await media.play();
+                    if (!bg.hidden) bg.play().catch(() => {});
+                }
+                this.syncVisual(true);
+                this.syncGuide(true);
+                this.controlNotice(
+                    this.playing() ? uiText('player.d25e1490afd4') : uiText('player.b8aaf2c6e030'),
+                    !this.playing(),
+                );
+                break;
+            case 'rewind':
+                this.seek(this.time() - 10);
+                this.controlNotice(uiText('player.6512d1d08b0d'));
+                break;
+            case 'forward':
+                this.seek(this.time() + 10);
+                this.controlNotice(uiText('player.950f29eb3191'));
+                break;
+            case 'seek':
+                this.seek(value);
+                this.controlNotice(uiText('player.87fa60405cc0'));
+                break;
+            case 'restart':
+                if (!this.song) return;
+                this.controlNotice(uiText('player.a85184b75c14'));
+                for (const m of this.singers) {
+                    m.frames = [];
+                    m.hadSound = false;
+                    m.lastSound = -Infinity;
+                    m.tracker.reset();
+                    m.display.reset();
+                }
+                this.seek(0);
+                if (!this.playing()) await this.command('pause');
+                break;
+            case 'keyDown':
+            case 'keyUp':
+                if (this.phase !== 'playing') return;
+                if (this.preparingPitch) return;
+                this.key = Math.max(-6, Math.min(6, this.key + (cmd === 'keyUp' ? 1 : -1)));
+                this.shift.parameters.get('semitones').value = this.key;
+                this.controlNotice(
+                    uiText('player.02d7a82ef045') + (this.key > 0 ? '+' : '') + this.key,
+                );
+                if (this.guideShift) this.guideShift.parameters.get('semitones').value = this.key;
+                for (const m of this.singers) {
+                    m.frames = [];
+                    m.lastSound = -Infinity;
+                    m.tracker.reset();
+                    m.display.reset();
+                }
+                break;
+            case 'videoEarlier':
+            case 'videoLater': {
+                if (!this.song || this.phase !== 'playing') return;
+                await this.adjustVideo(cmd === 'videoLater' ? 0.1 : -0.1);
+                break;
+            }
+            case 'scoreEarlier':
+            case 'scoreLater': {
+                if (!this.song || this.phase !== 'playing') return;
+                const delta = cmd === 'scoreLater' ? 0.1 : -0.1;
+                this.song = shiftScore(this.song, delta);
+                for (const m of this.singers)
+                    for (const f of m.frames) {
+                        const i = noteAt(
+                            this.song.notes,
+                            f.t,
+                            db.settings.scoringPolicy?.referenceConfidence ?? 0.5,
+                        );
+                        f.noteIndex = i;
+                        f.target = i < 0 ? null : this.song.notes[i].midi + this.key;
+                    }
+                const saved = db.songs.find((s) => s.id === this.song.id);
+                if (saved) await change('song', { song: shiftScore(saved, delta) });
+                this.controlNotice(
+                    uiText('player.b9511c8de938') +
+                        this.song.scoreOffset.toFixed(1) +
+                        uiText('player.9dcdc2b289b9'),
+                );
+                break;
+            }
+            case 'lyricEarlier':
+            case 'lyricLater':
+                if (!this.song) return;
+                this.song.lyricOffset =
+                    (this.song.lyricOffset || 0) + (cmd === 'lyricLater' ? 0.1 : -0.1);
+                this.cues = effectiveCues(this.song);
+                this.bounds = vocalBounds(this.song);
+                const saved = db.songs.find((s) => s.id === this.song.id);
+                if (saved)
+                    await change('song', {
+                        song: { ...saved, lyricOffset: this.song.lyricOffset },
+                    });
+                this.controlNotice(
+                    uiText('player.857817b3adec') +
+                        this.song.lyricOffset.toFixed(1) +
+                        uiText('player.9dcdc2b289b9'),
+                );
+                break;
+        }
+        this.publish();
+    }
+    controlNotice(text, hold = false) {
+        const root = $('stageControlNotice');
+        if (!root) return;
+        clearTimeout(this.controlNoticeTimer);
+        root.textContent = text;
+        root.hidden = !text;
+        if (text && !hold) this.controlNoticeTimer = setTimeout(() => (root.hidden = true), 2200);
+    }
+    async adjustVideo(delta) {
+        const token = this.serial,
+            s = this.song;
+        let v = s.visual;
+        if (!v || v.type === 'same') {
+            v = { type: s.type, url: s.url, videoId: s.videoId, offset: 0 };
+            visual.src = media.src;
+            visual.load();
+            visual.hidden = false;
+            media.hidden = true;
+            s.visual = v;
+        }
+        if (v.type === 'background') return toast(uiText('player.f7e15b15a2a9'));
+        v.offset = Math.round(((v.offset || 0) + delta) * 1000) / 1000;
+        this.syncVisual(true);
+        const saved = db.songs.find((x) => x.id === s.id);
+        if (saved) await change('song', { song: { ...saved, visual: { ...v } } });
+        this.controlNotice(
+            uiText('player.090f555b4dde') + v.offset.toFixed(1) + uiText('player.9dcdc2b289b9'),
+        );
+    }
+    async refreshSettings() {
+        if (this.phase === 'idle' && this.standbyClipUrl) {
+            const v = $('standbyVideo'),
+                setting = db.settings.standbyVideos?.[this.standbyClipUrl];
+            v.volume = Math.max(
+                0,
+                Math.min(1, (db.settings.volume ?? 0.8) * (setting?.volume ?? 1)),
+            );
+            if (setting?.enabled === false) {
+                v.pause();
+                v.hidden = true;
+                $('idle').hidden = false;
+                this.playBgm('standby');
+                this.startStandbyVideo().catch((e) => toast(e.message));
+            }
+        }
+        this.bgm.volume = Math.max(
+            0,
+            Math.min(1, Number(db.settings.bgmVolume ?? 0.25) * (this.bgmTrackVolume ?? 1)),
+        );
+        const signature = JSON.stringify([
+            bgmTracks(db.settings, 'standby'),
+            bgmTracks(db.settings, 'result'),
+            db.settings.output,
+        ]);
+        if (this.bgmSignature !== signature) {
+            this.bgmSignature = signature;
+            if (this.phase === 'results') this.playBgm('result');
+            else if (
+                this.phase === 'idle' &&
+                ($('standbyVideo').hidden ||
+                    (!$('standbyVideo').mozHasAudio &&
+                        !$('standbyVideo').webkitAudioDecodedByteCount &&
+                        !$('standbyVideo').audioTracks?.length))
+            )
+                this.playBgm('standby');
+        }
+        const prior = this.mix.mic + this.mix.echo;
+        Object.assign(this.mix, {
+            audio: mixValue('audio', db.settings.volume ?? 0.8),
+            guide:
+                this.lastGuideSetting !== db.settings.guideVolume
+                    ? mixValue('guide', db.settings.guideVolume ?? 0.18)
+                    : this.mix.guide,
+            melody:
+                this.lastMelodySetting !== db.settings.melodyVolume
+                    ? mixValue('melody', db.settings.melodyVolume ?? 0.18)
+                    : this.mix.melody,
+            mic: mixValue('mic', db.settings.micVolume ?? (db.settings.echoEnabled ? 0.18 : 0)),
+            echo: mixValue('echo', db.settings.echoEnabled ? (db.settings.echoLevel ?? 0.18) : 0),
+        });
+        this.lastGuideSetting = db.settings.guideVolume;
+        this.lastMelodySetting = db.settings.melodyVolume;
+        this.applyMix();
+        if (
+            prior === 0 &&
+            this.mix.mic + this.mix.echo > 0 &&
+            this.phase === 'playing' &&
+            !this.singers.length
+        ) {
+            await this.microphones(this.serial);
+            this.applyMix();
+        }
+    }
+    applyMix() {
+        media.preservesPitch = true;
+        this.guideMedia.preservesPitch = true;
+        media.volume = this.mix.audio;
+        this.yt?.setVolume?.(this.mix.audio * 100);
+        this.guideMedia.volume = this.mix.guide;
+        for (const mic of this.singers) mic.echo?.setLevels(this.mix.mic, this.mix.echo);
+        media.playbackRate = this.tempo;
+        visual.playbackRate = this.tempo;
+        this.guideMedia.playbackRate = this.tempo;
+        if (this.guideShift) this.guideShift.parameters.get('semitones').value = this.key;
+    }
+    setTempo(value) {
+        this.tempo = value;
+        this.mix.tempo = value;
+        this.applyMix();
+        this.syncVisual(true);
+    }
+    syncGuide(force = false) {
+        if (!this.guideMedia) return;
+        if (!this.song?.guideVocal?.url || !this.guideEnabled || !this.playing()) {
+            this.guideMedia.pause();
+            return;
+        }
+        const t = this.time();
+        if (
+            this.guideMedia.readyState &&
+            (force || Math.abs(this.guideMedia.currentTime - t) > 0.25)
+        )
+            this.guideMedia.currentTime = Math.max(0, t);
+        if (this.guideMedia.ended && t < this.guideMedia.duration - 0.1)
+            this.guideMedia.currentTime = t;
+        if (this.guideMedia.paused && !this.guideMedia.ended && !this.guideStarting) {
+            this.guideStarting = true;
+            this.guideMedia
+                .play()
+                .catch(() => {})
+                .finally(() => {
+                    this.guideStarting = false;
+                });
+        }
+    }
+    draw(t) {
+        const active = activeMicrophones(this.singers, t);
+        const canvas = $('pitchCanvas'),
+            w = Math.floor(canvas.clientWidth * devicePixelRatio),
+            h = Math.floor(canvas.clientHeight * devicePixelRatio);
+        if (canvas.width !== w) canvas.width = w;
+        if (canvas.height !== h) canvas.height = h;
+        const c = canvas.getContext('2d'),
+            notes = this.song.notes || [],
+            reliable = notes.filter((n) =>
+                scorableReference(n, db.settings.scoringPolicy?.referenceConfidence ?? 0.5),
+            ),
+            near = reliable.filter(
+                (n) =>
+                    scorableReference(n, db.settings.scoringPolicy?.referenceConfidence ?? 0.5) &&
+                    n.end > t - 2 &&
+                    n.start < t + 7,
+            ),
+            stamp = performance.now(),
+            elapsed = stamp - (this.guideDrawTime ?? stamp - 16);
+        this.guideDrawTime = stamp;
+        this.guideCenter = melodyCenter(reliable, t, this.key, this.guideCenter, elapsed);
+        const center = this.guideCenter,
+            y = (n) => h / 2 - ((n - center) * h) / 22,
+            x = (s) => ((s - t + 2) / 9) * w,
+            lane = Math.max(3, 5 * devicePixelRatio),
+            barH = Math.max(10 * devicePixelRatio, lane * active.length);
+        c.clearRect(0, 0, w, h);
+        c.lineWidth = 1;
+        for (let n = -12; n <= 12; n++) {
+            c.strokeStyle = '#ffffff13';
+            c.beginPath();
+            c.moveTo(0, y(Math.round(center) + n));
+            c.lineTo(w, y(Math.round(center) + n));
+            c.stroke();
+        }
+        for (const n of near) {
+            c.fillStyle = '#84878d';
+            c.fillRect(
+                x(n.start),
+                y(n.midi + this.key) - barH / 2,
+                Math.max(2, ((n.end - n.start) / 9) * w),
+                barH,
+            );
+        }
+        for (const [laneIndex, m] of active.entries()) {
+            for (const segment of recognizedNotes(m.frames, t - 2)) {
+                const n = notes[segment.noteIndex];
+                if (!n) continue;
+                segment.start = Math.max(n.start, segment.start);
+                segment.end = Math.min(n.end, segment.end);
+                if (segment.end <= segment.start) continue;
+                c.fillStyle = pitchColor(m.index, segment.error ?? (segment.matched ? 0 : 2));
+                c.fillRect(
+                    x(segment.start),
+                    y(segment.midi) - barH / 2 + (barH / Math.max(1, active.length)) * laneIndex,
+                    Math.max(2, x(segment.end) - x(segment.start)),
+                    barH / Math.max(1, active.length),
+                );
+            }
+        }
+        for (const m of active) {
+            for (const event of m.analysis?.events || []) {
+                if (event.time >= t - 2 && event.time < t + 7)
+                    drawTechnique(
+                        c,
+                        event.type,
+                        x(event.time),
+                        Math.max(
+                            46 * devicePixelRatio,
+                            y(event.midi) - barH / 2 - 26 * devicePixelRatio,
+                        ),
+                        colors[m.index],
+                        38 * devicePixelRatio,
+                    );
+            }
+        }
+        c.strokeStyle = '#ffffffaa';
+        c.beginPath();
+        c.moveTo(x(t), 0);
+        c.lineTo(x(t), h);
+        c.stroke();
+        $('liveNote').textContent = active
+            .map((m) => 'M' + (m.index + 1) + ' ' + noteName(m.last))
+            .join(' / ');
+    }
+    tick(now) {
+        requestAnimationFrame((n) => this.tick(n));
+        if (now - this.lastPublish > 500) {
+            this.lastPublish = now;
+            this.publish();
+        }
+        if (this.phase !== 'playing') return;
+        const t = this.time();
+        $('titleCard').hidden = now >= this.titleUntil;
+        $('rollingLyrics').hidden = now < this.titleUntil;
+        if (now >= this.titleUntil && (!this.lastLyricRender || now - this.lastLyricRender > 40)) {
+            renderRolling($('rollingLyrics'), this.cues, t, this.song.furigana !== false);
+            this.lastLyricRender = now;
+        }
+        this.guideAudio?.update(
+            this.song.notes || [],
+            t,
+            this.key,
+            this.mix.melody > 0 && this.playing(),
+            this.mix.melody * 0.3,
+        );
+        this.syncGuide();
+        if (!this.durationSaved && this.duration() > 0) {
+            this.durationSaved = true;
+            change('duration', {
+                id: this.song.id,
+                url: this.song.url,
+                duration: this.duration(),
+            }).catch((e) => toast(uiText('player.a7d374f1d46e') + e.message));
+        }
+        if (now - this.lastSync > 500) {
+            this.lastSync = now;
+            this.syncVisual();
+        }
+        if (this.scoring && this.playing() && now - this.lastMetric > 500) {
+            this.lastMetric = now;
+            const active = activeMicrophones(this.singers, t);
+            for (const m of active)
+                m.analysis = evaluate(
+                    m.frames,
+                    this.song.notes,
+                    this.key,
+                    db.settings.octaveScoring !== false,
+                    { policy: db.settings.scoringPolicy, onsets: m.activity?.times },
+                );
+            const valid = active.map((m) => m.analysis).filter((r) => r.valid);
+            $('scoop').textContent = valid.reduce((n, r) => n + r.scoops, 0);
+            $('turn').textContent = valid.reduce((n, r) => n + r.turns, 0);
+            $('vibrato').textContent = valid.reduce((n, r) => n + r.vibratos.length, 0);
+            $('fall').textContent = valid.reduce((n, r) => n + (r.falls || 0), 0);
+        }
+        if (this.scoring) this.draw(t);
+    }
+}

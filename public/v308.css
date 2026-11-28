@@ -1,0 +1,115 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#timelineDialog[open] {
+    display: block;
+}
+#timelineDialog > h2 {
+    min-height: 48px;
+    margin-bottom: 12px;
+}
+.lyrics-source-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+.lyrics-source-layout textarea {
+    width: 100%;
+    white-space: pre-wrap;
+}
+.timeline-object-caption {
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 1.8;
+    white-space: nowrap;
+    overflow: hidden;
+    padding-top: 4px;
+}
+.timeline-object-caption rt {
+    font-size: 9px;
+    line-height: 1;
+}
+.timeline-object-caption ruby {
+    ruby-position: over;
+}
+.timeline-sync-tools,
+.timeline-correction-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+}
+.timeline-correction-tools label {
+    margin: 0;
+    max-width: 150px;
+}
+.alignment-review {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow: auto;
+}
+.alignment-review button {
+    text-align: left;
+    white-space: normal;
+}
+#timelineDialog {
+    display: block;
+}
+#timelineDialog:not([open]) {
+    display: none;
+}
+#timelineDialog .timeline-workspace {
+    margin-top: 20px;
+}
+#timelineDialog .timeline-preview {
+    position: static;
+    width: 100%;
+    max-width: none;
+    margin: 0 0 16px;
+    order: -1;
+}
+#timelineDialog .timeline-workspace {
+    display: flex;
+    flex-direction: column;
+}
+#timelineDialog .timeline-left {
+    min-height: 480px;
+}
+#timelineDialog > .timeline-tools {
+    padding-right: 0;
+}
+#timelineDialog #timelineStatus,
+#timelineDialog .timeline-left > label,
+#timelineDialog .timeline-left > details,
+.timeline-source-selectors,
+#timelineTempoPanel {
+    max-width: 100%;
+}
+#timelineSyncPanel {
+    margin: 16px 0;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+#timelineTapPanel {
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+#timelineSvg [data-kind] {
+    cursor: move;
+}
+#timelineSvg [data-scale],
+#timelineSvg [data-cue-scale] {
+    cursor: ew-resize;
+}
+@media (max-width: 650px) {
+    .lyrics-source-layout {
+        grid-template-columns: 1fr;
+    }
+    #timelineDialog .timeline-sync-tools {
+        width: 100%;
+    }
+}

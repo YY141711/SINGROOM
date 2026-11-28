@@ -1,0 +1,651 @@
+{
+    "auditDate": "2026-10-11",
+    "scope": "Before v3.0 modifications. Content retained locally, excluded from public packages unless avatar.svg or audited node.exe.",
+    "files": [
+        {
+            "path": "media/094fb64f-8326-43ba-aa89-e7b60e4a7740.ust",
+            "bytes": 739,
+            "category": "media"
+        },
+        {
+            "path": "media/8e6b5c41-fbf8-4f5c-9891-def50f1476cd.wav",
+            "bytes": 2218124,
+            "category": "media"
+        },
+        {
+            "path": "media/alignment-test.wav",
+            "bytes": 2218124,
+            "category": "media"
+        },
+        {
+            "path": "media/melody-38c18d291b8ccf34077ddb1b.mid",
+            "bytes": 96,
+            "category": "media"
+        },
+        {
+            "path": "media/vocals-9958da264e2cf95482a09431.wav",
+            "bytes": 4075768,
+            "category": "media"
+        },
+        {
+            "path": "media/youtube-audio-e5ca01b4125b94efcfcb918f.m4a",
+            "bytes": 186611,
+            "category": "media"
+        },
+        {
+            "path": "public/avatar.svg",
+            "bytes": 220,
+            "category": "public"
+        },
+        {
+            "path": "runtime/node.exe",
+            "bytes": 92825416,
+            "category": "runtime"
+        },
+        {
+            "path": "cache/testaudio01/source.wav",
+            "bytes": 2218124,
+            "category": "cache"
+        },
+        {
+            "path": "cache/v24-demucs-test/separation-input.wav",
+            "bytes": 529278,
+            "category": "cache"
+        },
+        {
+            "path": "cache/v24-demucs-test/short.wav",
+            "bytes": 288078,
+            "category": "cache"
+        },
+        {
+            "path": "cache/v24-demucs-test/vocals.wav",
+            "bytes": 529244,
+            "category": "cache"
+        },
+        {
+            "path": "cache/local-b4c7901ea7d48a3052167f31/vocal-6dc54f67a2f65f3f730cc572/separation-input.wav",
+            "bytes": 4075802,
+            "category": "cache"
+        },
+        {
+            "path": "cache/local-b4c7901ea7d48a3052167f31/vocal-6dc54f67a2f65f3f730cc572/vocals.wav",
+            "bytes": 4075768,
+            "category": "cache"
+        },
+        {
+            "path": "cache/local-b4c7901ea7d48a3052167f31/vocal-6dc54f67a2f65f3f730cc572/separation/htdemucs/separation-input/no_vocals.wav",
+            "bytes": 4075768,
+            "category": "cache"
+        },
+        {
+            "path": "cache/local-b4c7901ea7d48a3052167f31/vocal-6dc54f67a2f65f3f730cc572/separation/htdemucs/separation-input/vocals.wav",
+            "bytes": 4075768,
+            "category": "cache"
+        },
+        {
+            "path": "cache/v24-demucs-test/separation/htdemucs/separation-input/no_vocals.wav",
+            "bytes": 529244,
+            "category": "cache"
+        },
+        {
+            "path": "cache/v24-demucs-test/separation/htdemucs/separation-input/vocals.wav",
+            "bytes": 529244,
+            "category": "cache"
+        },
+        {
+            "path": "models/whisper/base.pt",
+            "bytes": 145262807,
+            "category": "models"
+        },
+        {
+            "path": "models/whisper/tiny.pt",
+            "bytes": 75572083,
+            "category": "models"
+        },
+        {
+            "path": "node_modules/pngjs/coverage/lcov-report/favicon.png",
+            "bytes": 540,
+            "category": "node_modules"
+        },
+        {
+            "path": "node_modules/pngjs/coverage/lcov-report/sort-arrow-sprite.png",
+            "bytes": 209,
+            "category": "node_modules"
+        },
+        {
+            "path": "runtime/python/libcrypto-3.dll",
+            "bytes": 5231472,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/libffi-8.dll",
+            "bytes": 39696,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/libssl-3.dll",
+            "bytes": 794992,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/python.exe",
+            "bytes": 104952,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/python3.dll",
+            "bytes": 70376,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/python312.dll",
+            "bytes": 6945272,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/pythonw.exe",
+            "bytes": 104304,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/sqlite3.dll",
+            "bytes": 1583608,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/vcruntime140.dll",
+            "bytes": 120400,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/vcruntime140_1.dll",
+            "bytes": 49776,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/cffi-gen-src.exe",
+            "bytes": 108384,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/demucs.exe",
+            "bytes": 108383,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/dora.exe",
+            "bytes": 108381,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/f2py.exe",
+            "bytes": 108385,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/idna.exe",
+            "bytes": 108376,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/isympy.exe",
+            "bytes": 108374,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/normalizer.exe",
+            "bytes": 108402,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/numpy-config.exe",
+            "bytes": 108385,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/pip.exe",
+            "bytes": 108390,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/pip3.12.exe",
+            "bytes": 108390,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/pip3.exe",
+            "bytes": 108390,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/stable-ts.exe",
+            "bytes": 108399,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/sudachipy.exe",
+            "bytes": 108390,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/torchfrtrace.exe",
+            "bytes": 108398,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/torchrun.exe",
+            "bytes": 108389,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/tqdm.exe",
+            "bytes": 108376,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/umx.exe",
+            "bytes": 108389,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/whisper.exe",
+            "bytes": 108384,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Scripts/yt-dlp.exe",
+            "bytes": 108374,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/distutils-precedence.pth",
+            "bytes": 151,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/llvmlite.libs/msvcp140-8f141b4454fa78db34bc1f28c571b4da.dll",
+            "bytes": 557648,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/numpy.libs/libscipy_openblas64_-ed4f167a5330424524f45258e7ca2c8d.dll",
+            "bytes": 20589056,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/numpy.libs/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll",
+            "bytes": 575056,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/pyopenjtalk_plus.libs/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll",
+            "bytes": 575056,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy.libs/libscipy_openblas-197ee2fc9b4d071f7e048078cac74115.dll",
+            "bytes": 20262912,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/setuptools/cli-32.exe",
+            "bytes": 11776,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/setuptools/cli-64.exe",
+            "bytes": 14336,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/setuptools/cli-arm64.exe",
+            "bytes": 13824,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/setuptools/cli.exe",
+            "bytes": 11776,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/setuptools/gui-32.exe",
+            "bytes": 11776,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/setuptools/gui-64.exe",
+            "bytes": 14336,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/setuptools/gui-arm64.exe",
+            "bytes": 13824,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/setuptools/gui.exe",
+            "bytes": 11776,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/_soundfile_data/libsndfile_x64.dll",
+            "bytes": 2364416,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe",
+            "bytes": 87638016,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/llvmlite/binding/llvmlite.dll",
+            "bytes": 120369664,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/networkx/drawing/tests/baseline/test_display_complex.png",
+            "bytes": 142315,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/networkx/drawing/tests/baseline/test_display_empty_graph.png",
+            "bytes": 3257,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/networkx/drawing/tests/baseline/test_display_house_with_colors.png",
+            "bytes": 26002,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/networkx/drawing/tests/baseline/test_display_labels_and_colors.png",
+            "bytes": 62571,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/networkx/drawing/tests/baseline/test_display_shortest_path.png",
+            "bytes": 35264,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/networkx/drawing/tests/baseline/test_house_with_colors.png",
+            "bytes": 21918,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/pip/_vendor/distlib/t32.exe",
+            "bytes": 97792,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/pip/_vendor/distlib/t64-arm.exe",
+            "bytes": 182784,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/pip/_vendor/distlib/t64.exe",
+            "bytes": 108032,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/pip/_vendor/distlib/w32.exe",
+            "bytes": 91648,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/pip/_vendor/distlib/w64-arm.exe",
+            "bytes": 168448,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/pip/_vendor/distlib/w64.exe",
+            "bytes": 101888,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/pyopenjtalk/dictionary/char.bin",
+            "bytes": 262496,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/pyopenjtalk/dictionary/matrix.bin",
+            "bytes": 3792262,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-1234Hz-le-1ch-10S-20bit-extra.wav",
+            "bytes": 74,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-44100Hz-2ch-32bit-float-be.wav",
+            "bytes": 3586,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-44100Hz-2ch-32bit-float-le.wav",
+            "bytes": 3586,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-44100Hz-be-1ch-4bytes.wav",
+            "bytes": 17720,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes-early-eof-no-data.wav",
+            "bytes": 72,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes-early-eof.wav",
+            "bytes": 1024,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes-incomplete-chunk.wav",
+            "bytes": 13,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes-rf64.wav",
+            "bytes": 17756,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-44100Hz-le-1ch-4bytes.wav",
+            "bytes": 17720,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-48000Hz-2ch-64bit-float-le-wavex.wav",
+            "bytes": 7792,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-8000Hz-be-3ch-5S-24bit.wav",
+            "bytes": 90,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-8000Hz-le-1ch-1byte-ulaw.wav",
+            "bytes": 70,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-8000Hz-le-2ch-1byteu.wav",
+            "bytes": 1644,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-24bit-inconsistent.wav",
+            "bytes": 90,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-24bit-rf64.wav",
+            "bytes": 126,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-24bit.wav",
+            "bytes": 90,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-36bit.wav",
+            "bytes": 120,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-45bit.wav",
+            "bytes": 134,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-53bit.wav",
+            "bytes": 150,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-8000Hz-le-3ch-5S-64bit.wav",
+            "bytes": 164,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-8000Hz-le-4ch-9S-12bit.wav",
+            "bytes": 116,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/io/tests/data/test-8000Hz-le-5ch-9S-5bit.wav",
+            "bytes": 89,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/scipy/ndimage/tests/dots.png",
+            "bytes": 2114,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/sklearn/.libs/msvcp140.dll",
+            "bytes": 643512,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/sklearn/.libs/vcomp140.dll",
+            "bytes": 212920,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/sklearn/datasets/images/china.jpg",
+            "bytes": 196653,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/sklearn/datasets/images/flower.jpg",
+            "bytes": 142987,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/sympy/plotting/tests/test_region_and.png",
+            "bytes": 6864,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/sympy/plotting/tests/test_region_not.png",
+            "bytes": 7939,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/sympy/plotting/tests/test_region_or.png",
+            "bytes": 8809,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/sympy/plotting/tests/test_region_xor.png",
+            "bytes": 10002,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/bin/asmjit.dll",
+            "bytes": 367104,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/bin/fbgemm.dll",
+            "bytes": 5721600,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/bin/protoc.exe",
+            "bytes": 2812416,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/lib/asmjit.dll",
+            "bytes": 367104,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/lib/c10.dll",
+            "bytes": 1046528,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/lib/fbgemm.dll",
+            "bytes": 5721600,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/lib/libiomp5md.dll",
+            "bytes": 1613680,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/lib/libiompstubs5md.dll",
+            "bytes": 43888,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/lib/shm.dll",
+            "bytes": 14848,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/lib/torch.dll",
+            "bytes": 9728,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/lib/torch_cpu.dll",
+            "bytes": 255934976,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/lib/torch_global_deps.dll",
+            "bytes": 9728,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/lib/torch_python.dll",
+            "bytes": 17317888,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torch/lib/uv.dll",
+            "bytes": 195072,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torchcrepe/assets/full.pth",
+            "bytes": 88991291,
+            "category": "runtime"
+        },
+        {
+            "path": "runtime/python/Lib/site-packages/torchcrepe/assets/tiny.pth",
+            "bytes": 1962363,
+            "category": "runtime"
+        }
+    ]
+}

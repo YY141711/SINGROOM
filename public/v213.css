@@ -1,0 +1,539 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Preserve existing tokens; fit fixed panels, paginate unbounded collections. */
+#keyboard .kana-grid {
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+    grid-template-rows: repeat(6, minmax(0, 1fr));
+}
+.touch-mode #searchWorkspace {
+    grid-template-columns: minmax(0, 3.4fr) minmax(190px, 1fr);
+    gap: 18px;
+}
+.touch-mode #keyboard {
+    min-height: 0;
+}
+.touch-mode #keyboard button {
+    min-height: 0;
+    padding: 4px;
+}
+.touch-mode #recommendations {
+    overflow: visible;
+    min-height: 0;
+}
+.touch-mode #recommendationList .song-card {
+    padding: 12px;
+}
+body.keyboard-open #searchPanel > .row:last-of-type {
+    margin: 8px 0;
+}
+#syncDialog #syncYouTube {
+    pointer-events: auto;
+}
+#timelineDialog {
+    display: none;
+    overflow: hidden;
+    padding: 16px;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    gap: 8px;
+}
+#timelineDialog[open] {
+    display: grid;
+}
+#timelineDialog h2 {
+    margin: 0;
+    padding: 0;
+    min-height: 30px;
+}
+#timelineDialog > .menu-back {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+}
+#timelineDialog > h2 {
+    margin-left: 100px;
+}
+#timelineDialog > .row {
+    margin: 0;
+    clear: none;
+    min-height: 42px;
+    padding-right: 300px;
+    flex-wrap: wrap;
+}
+#timelineDialog #timelineStatus {
+    margin: 0;
+    max-width: calc(100% - 300px);
+    font-size: 12px;
+}
+#timelineDialog .timeline-workspace {
+    display: block;
+    min-height: 0;
+}
+#timelineDialog .timeline-left {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+#timelineDialog .timeline-left > details {
+    margin: 0;
+    max-width: calc(100% - 300px);
+}
+#timelineDialog .timeline-left > label {
+    margin: 0;
+    max-width: calc(100% - 300px);
+}
+#timelineDialog #timelineViewport {
+    flex: 1;
+    min-height: 90px;
+    height: auto;
+}
+#timelineDialog .timeline-preview {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    width: 280px;
+}
+#timelineDialog #timelineStage {
+    height: 140px;
+    border-radius: 9px;
+}
+#timelineDialog .form-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+}
+#timelineDialog .form-grid label {
+    margin: 0;
+    font-size: 11px;
+}
+#timelineDialog .form-grid input,
+#timelineDialog .form-grid select {
+    padding: 8px;
+    margin-top: 5px;
+}
+#timelineDialog .preview-transport {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0;
+    padding: 8px;
+    flex-wrap: wrap;
+}
+#timelineDialog .preview-transport label {
+    margin: 0;
+    font-size: 12px;
+}
+#timelineDialog #timelineAudio {
+    flex: 1;
+    min-width: 200px;
+    height: 40px;
+    width: auto;
+}
+#timelineGuideStatus {
+    margin: 0;
+    font-size: 11px;
+}
+#timelineDialog .timeline-footer {
+    position: static;
+    padding: 8px 0 0;
+    margin: 0;
+}
+#timelineTransportSlot {
+    flex: none;
+}
+#timelineMenu[hidden],
+#timelineDialog button[hidden] {
+    display: none !important;
+}
+.transport .progress {
+    margin-bottom: 26px;
+}
+.remote-columns {
+    gap: 28px;
+}
+.remote-mix {
+    gap: 22px;
+}
+.remote-actions {
+    gap: 16px;
+}
+.song-detail-grid {
+    grid-template-rows: auto auto;
+    align-items: stretch;
+    gap: 20px 32px;
+}
+.detail-left {
+    display: contents;
+}
+.detail-left > p,
+.detail-left > .detail-previews {
+    grid-column: 1;
+}
+.detail-key {
+    grid-column: 1;
+    grid-row: 4;
+    margin: 0;
+}
+.detail-guide {
+    grid-column: 1;
+    grid-row: 5;
+    margin: 0;
+}
+.song-detail-grid .detail-actions {
+    grid-column: 2;
+    grid-row: 4 / 6;
+    margin: 0;
+    align-content: stretch;
+    grid-template-rows: repeat(3, 1fr);
+    gap: 14px;
+}
+.detail-key-controls {
+    grid-template-columns: 64px minmax(60px, 1fr) 64px 80px;
+}
+.detail-key-controls button {
+    aspect-ratio: 1;
+    min-height: 64px;
+    padding: 6px;
+    border-radius: 9px;
+}
+.detail-left > #detailVersions,
+.detail-left > #detailMemo {
+    grid-column: 1 / -1;
+}
+.detail-left > #detailEdit,
+.detail-left > #detailRegisterVersion {
+    grid-column: 1;
+    justify-self: start;
+}
+.detail-left > #detailRegisterVersion {
+    margin-left: 145px;
+    margin-top: -54px;
+}
+[data-page-hidden='true'] {
+    display: none !important;
+}
+.viewport-pages {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin: 12px 0;
+}
+.viewport-pages span {
+    color: var(--muted);
+}
+.viewport-pages[hidden] {
+    display: none !important;
+}
+.touch-mode main {
+    min-height: 0;
+}
+.touch-mode #browsePanel,
+.touch-mode #playerPanel {
+    min-height: 0;
+}
+.touch-mode #recommendations > .row {
+    margin: 4px 0;
+}
+.touch-mode #recommendations h3 {
+    font-size: 18px;
+    margin: 6px 0;
+}
+.touch-mode #suggestionHint {
+    font-size: 11px;
+    margin: 6px 0;
+}
+.touch-mode #recommendationList {
+    gap: 8px;
+}
+.touch-mode #recommendationList .song-card {
+    min-height: 0;
+    height: 58px;
+    padding: 7px 10px;
+    text-align: left;
+}
+.touch-mode #recommendationList .song-card b {
+    font-size: 16px;
+}
+.touch-mode #recommendationList .song-card small {
+    font-size: 11px;
+    margin: 4px 0 0;
+}
+.touch-mode #recommendationList .badge,
+.touch-mode #recommendationList .song-category {
+    display: none;
+}
+.touch-mode #recommendationList .song-card {
+    height: 52px;
+    padding: 6px 10px;
+}
+.touch-mode #recommendationList {
+    gap: 4px;
+}
+.touch-mode #recommendationList .song-card b {
+    margin: 0;
+    line-height: 20px;
+    font-size: 15px;
+}
+.touch-mode #recommendationList .song-card small {
+    margin: 0;
+    line-height: 14px;
+}
+.touch-mode #songPage .song-detail {
+    padding: 12px 0;
+}
+.touch-mode #songPage h1 {
+    font-size: 32px;
+    margin: 8px 0;
+}
+.touch-mode #songPage .section-label {
+    margin: 4px 0;
+}
+.touch-mode #detailCredits {
+    margin: 12px 0;
+}
+.touch-mode #detailCredits div {
+    padding: 8px;
+}
+.song-detail-grid {
+    gap: 12px 24px;
+}
+.detail-left > p {
+    margin: 4px 0;
+}
+.detail-previews {
+    margin: 4px 0;
+}
+.detail-key-controls {
+    margin-top: 8px;
+}
+.detail-key input {
+    margin-top: 10px;
+}
+.detail-guide {
+    gap: 8px;
+}
+.song-detail-grid .detail-actions {
+    padding-top: 58px;
+}
+#timelineDialog .timeline-workspace,
+#timelineDialog .timeline-left {
+    width: 100%;
+    min-width: 0;
+    padding-right: 0;
+}
+#timelineDialog #timelineViewport {
+    width: 100%;
+    min-width: 0;
+}
+#timelineDialog .preview-transport {
+    min-width: 0;
+}
+#timelineDialog .form-grid > * {
+    min-width: 0;
+}
+@media (max-width: 600px) {
+    #timelineDialog > h2 {
+        margin-left: 0;
+        padding-top: 48px;
+        max-width: calc(100% - 150px);
+        font-size: 16px;
+        line-height: 1.3;
+    }
+    #timelineDialog > .row {
+        padding-right: 0;
+    }
+    #timelineDialog #timelineStatus,
+    #timelineDialog .timeline-left > details,
+    #timelineDialog .timeline-left > label {
+        max-width: 100%;
+    }
+    #timelineDialog #timelineLyrics {
+        font-size: 12px;
+    }
+    #timelineDialog .form-grid {
+        gap: 6px;
+    }
+    #timelineDialog .form-grid label {
+        font-size: 10px;
+        line-height: 1.3;
+    }
+}
+@media (max-width: 850px) {
+    #timelineDialog .form-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .song-detail-grid .detail-actions {
+        grid-column: 1;
+        grid-row: auto;
+    }
+    .detail-key,
+    .detail-guide {
+        grid-row: auto;
+    }
+    .detail-left > #detailRegisterVersion {
+        margin-top: 0;
+        margin-left: 0;
+    }
+    #timelineDialog .timeline-preview {
+        width: 200px;
+    }
+    #timelineDialog > .row {
+        padding-right: 215px;
+    }
+    #timelineDialog #timelineStatus,
+    #timelineDialog .timeline-left > details,
+    #timelineDialog .timeline-left > label {
+        max-width: calc(100% - 215px);
+    }
+}
+@media (max-width: 600px) {
+    .touch-mode #searchWorkspace {
+        grid-template-columns: 1fr;
+    }
+    #timelineDialog .timeline-preview {
+        width: 140px;
+    }
+    #timelineDialog #timelineStage {
+        height: 80px;
+    }
+    #timelineDialog > .row {
+        padding-right: 150px;
+    }
+    #timelineDialog #timelineStatus,
+    #timelineDialog .timeline-left > details,
+    #timelineDialog .timeline-left > label {
+        max-width: calc(100% - 150px);
+    }
+    #timelineDialog .preview-transport {
+        gap: 6px;
+    }
+    #timelineDialog .preview-transport button {
+        padding: 6px;
+    }
+    #timelineDialog .form-grid input {
+        padding: 5px;
+    }
+    .detail-key-controls {
+        grid-template-columns: 52px 1fr 52px 64px;
+    }
+    .detail-key-controls button {
+        min-height: 52px;
+    }
+}
+
+#timelineTempoPanel[hidden] {
+    display: none !important;
+}
+#timelineTempoPanel {
+    padding: 8px;
+    border: 1px solid var(--border, #39445b);
+    border-radius: 9px;
+}
+#timelineTempoOpen {
+    align-self: flex-start;
+}
+.intro-dialog {
+    max-width: 650px;
+    width: 92vw;
+    max-height: 90dvh;
+    overflow: hidden;
+}
+.intro-dialog h2 {
+    margin-top: 0;
+}
+.intro-dialog p {
+    line-height: 1.65;
+}
+.intro-dialog .dialog-actions {
+    flex-wrap: wrap;
+}
+.intro-step {
+    color: var(--muted);
+}
+
+/* Settings/editing allow scrolling; screen fitting belongs to everyday touch operations. */
+#settingsDialog,
+#addDialog {
+    max-height: 92dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    height: auto;
+}
+#settingsDialog .settings-section,
+#songForm .settings-section {
+    min-width: 0;
+}
+#settingsDialog .mic-test-panel {
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+    padding: 16px;
+}
+#settingsDialog .mic-test-panel h3 {
+    margin: 0 0 16px;
+}
+#settingsDialog .mic-test-panel p {
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+#settingsDialog .mic-test-panel label {
+    line-height: 1.5;
+}
+#settingsDialog .mic-test-panel .form-grid {
+    gap: 16px;
+    margin: 18px 0;
+}
+#settingsDialog .mic-test-panel .row {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+#settingsDialog .mic-test-panel .form-grid > * {
+    min-width: 0;
+}
+#settingsDialog .dialog-actions,
+#songForm .dialog-actions {
+    position: sticky;
+    bottom: -30px;
+    background: #1b1f2b;
+    padding: 14px 0;
+    z-index: 2;
+}
+@media (max-width: 600px) {
+    #settingsDialog,
+    #addDialog {
+        padding: 18px;
+    }
+    #settingsDialog .mic-test-panel {
+        padding: 12px;
+    }
+    #settingsDialog .mic-test-panel .form-grid {
+        grid-template-columns: 1fr;
+    }
+    #settingsDialog .dialog-actions,
+    #songForm .dialog-actions {
+        bottom: -18px;
+    }
+}
+#settingsDialog > .menu-back,
+#addDialog > .menu-back {
+    position: sticky;
+    top: -30px;
+    float: none;
+    display: block;
+    width: 100%;
+    margin: 0 0 12px;
+    text-align: left;
+    background: #1b1f2b;
+    border: 0;
+    border-radius: 0;
+    z-index: 3;
+}
+#settingsDialog .mic-test-panel > h3 {
+    display: none;
+}
+@media (max-width: 600px) {
+    #settingsDialog > .menu-back,
+    #addDialog > .menu-back {
+        top: -18px;
+    }
+}

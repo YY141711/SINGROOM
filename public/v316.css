@@ -1,0 +1,468 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Desktop editing only. Reservation/search controls retain their touch sizing. */
+#timelineDialog[open] {
+    padding: 12px 16px;
+    gap: 8px;
+    overflow: auto;
+    height: 100dvh;
+    max-height: 100dvh;
+}
+#timelineDialog button,
+#timelineDialog input,
+#timelineDialog select,
+#timelineDialog summary,
+#addDialog button,
+#addDialog input,
+#addDialog select {
+    font-size: 13px;
+    min-height: 32px;
+    border-radius: 6px;
+}
+#timelineDialog button,
+#addDialog button {
+    padding: 6px 12px;
+}
+#timelineDialog label,
+#addDialog label {
+    font-size: 13px;
+}
+#timelineDialog > h2 {
+    margin: 0 0 0 100px;
+    padding: 0;
+    font-size: 18px;
+    min-height: 32px;
+    max-width: none;
+}
+#timelineDialog > .menu-back {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    margin: 0;
+}
+#timelineDialog > .timeline-tools {
+    padding: 6px 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--line);
+    min-height: 44px;
+}
+#timelineDialog .timeline-history {
+    display: flex;
+    gap: 4px;
+    margin-right: 12px;
+}
+.editor-tool-menu {
+    position: relative;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    flex: none;
+}
+.editor-tool-menu > summary {
+    list-style: none;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    padding: 6px 12px;
+    background: var(--panel);
+    border-radius: 6px;
+}
+.editor-tool-menu > summary::after {
+    content: ' ▾';
+    color: var(--muted);
+}
+.editor-menu-body {
+    position: absolute;
+    z-index: 25;
+    top: 100%;
+    left: 0;
+    min-width: 260px;
+    max-width: min(440px, 85vw);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px #0008;
+}
+.editor-menu-body > button {
+    text-align: left;
+}
+#timelineDialog .editor-menu-body .timeline-correction-tools {
+    max-width: none;
+    display: flex;
+    flex-wrap: wrap;
+}
+.editor-menu-body .timeline-preview-options {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 12px;
+}
+#timelineSelection {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--muted);
+}
+#timelineDialog > #timelineStatus {
+    max-width: none;
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    min-height: 16px;
+}
+.editor-import-tray {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-left: 3px solid var(--pink);
+    padding: 8px;
+    background: var(--panel);
+}
+.editor-import-tray:not(:has(#timelineImportOptions:not([hidden]))) {
+    display: none;
+}
+#timelineDialog .timeline-workspace {
+    flex: 1 0 auto;
+    display: block;
+    min-height: 0;
+    margin: 0;
+}
+#timelineDialog .timeline-left {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: auto;
+    min-height: 0;
+}
+#timelineDialog .timeline-editor-top {
+    display: grid;
+    grid-template-columns: minmax(300px, 1fr) minmax(360px, 1.3fr);
+    align-items: stretch;
+    gap: 12px;
+    min-height: 0;
+}
+.editor-inspector {
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    min-width: 0;
+}
+#timelineDialog h3 {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 0 0 8px;
+}
+#timelineDialog .timeline-preview {
+    position: static;
+    width: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    min-width: 0;
+    background: var(--panel);
+}
+#timelineDialog .timeline-preview > h3 {
+    grid-column: 1/-1;
+    height: auto;
+}
+#timelineDialog .timeline-preview > figure,
+#timelineDialog #timelineStage {
+    height: clamp(140px, 18vh, 230px);
+    border-radius: 6px;
+}
+#timelineDialog #timelineLyrics {
+    font-size: clamp(14px, 1.4vw, 22px);
+}
+#timelineDialog #timelineFields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+}
+#timelineDialog #timelineFields label {
+    margin: 0;
+}
+#timelineDialog #timelineFields > .timeline-time-field {
+    flex: 1 1 80px;
+}
+#timelineDialog #timelineFields > .timeline-part-field {
+    flex: 1 1 110px;
+}
+#timelineDialog #timelineNoteFields {
+    order: 3;
+    flex: 1 0 100%;
+}
+#timelineDialog .timeline-source-selectors {
+    display: flex;
+    max-width: none;
+    gap: 8px;
+    margin-top: 8px;
+}
+#timelineDialog .timeline-source-selectors label {
+    min-width: 0;
+}
+#timelineDialog #timelineRubyPreview {
+    padding: 4px 0;
+    margin: 4px 0;
+    font-size: 18px;
+    min-height: 0;
+    max-height: 76px;
+    overflow: auto;
+}
+#timelineDialog #timelineRubyPreview:empty {
+    display: none;
+}
+.editor-lane-legend {
+    display: flex;
+    gap: 20px;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--line);
+}
+#timelineDialog #timelineViewport {
+    height: clamp(240px, 34vh, 540px);
+    min-height: 240px;
+    flex: none;
+    resize: vertical;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    scrollbar-width: thin;
+}
+#timelineDialog #timelineViewport::-webkit-scrollbar {
+    display: block;
+    width: 10px;
+    height: 10px;
+}
+#timelineDialog #timelineViewport::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 6px;
+}
+#timelineDialog #timelineTempoPanel {
+    max-width: none;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+#timelineDialog .preview-transport,
+#timelineTapDialog .preview-transport {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px;
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+}
+.editor-transport {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 0 100%;
+    min-width: 0;
+}
+.editor-transport #editorPlay {
+    min-width: 100px;
+}
+#editorClock {
+    font:
+        12px ui-monospace,
+        monospace;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+#editorSeek {
+    flex: 1;
+    min-width: 80px;
+    width: auto;
+    accent-color: var(--pink);
+}
+.editor-audio-volume {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    margin: 0 !important;
+}
+.editor-audio-volume input {
+    width: 90px;
+}
+#timelineDialog #timelineAudio,
+#timelineTapDialog #timelineAudio {
+    display: none;
+}
+#timelineDialog .preview-transport label {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+#timelineDialog .timeline-zoom {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    width: auto;
+    align-self: flex-start;
+    white-space: nowrap;
+}
+#timelineDialog .timeline-zoom input {
+    width: 180px;
+}
+#timelineDialog .timeline-footer {
+    position: sticky;
+    bottom: -12px;
+    z-index: 10;
+    padding: 8px 0;
+    margin: 0;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    justify-content: flex-end;
+}
+#timelineApply {
+    background: var(--pink);
+    color: white;
+}
+#timelineTapDialog .timeline-preview > h3 {
+    grid-column: 1/-1;
+    margin: 0;
+}
+#addDialog {
+    width: min(1180px, 96vw);
+    max-width: 96vw;
+    padding: 16px;
+    overflow: auto;
+}
+#songForm.desktop-song-editor {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+.desktop-song-editor > .editor-category-nav {
+    grid-column: 1;
+    grid-row: 2 / span 20;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: sticky;
+    top: 48px;
+}
+.editor-category-nav > button {
+    text-align: left;
+    background: transparent;
+    border-color: transparent;
+}
+.editor-category-nav > button[aria-current='page'] {
+    background: #422536;
+    border-color: var(--pink);
+}
+#songForm.desktop-song-editor > .settings-section {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    min-width: 0;
+    max-height: 70dvh;
+    overflow: auto;
+    border-radius: 6px;
+    padding: 16px;
+    scrollbar-width: thin;
+}
+#songForm.desktop-song-editor > .settings-section > summary {
+    pointer-events: none;
+    font-size: 16px;
+    margin-bottom: 12px;
+    list-style: none;
+}
+#songForm.desktop-song-editor > h2,
+#songForm.desktop-song-editor > .dialog-actions,
+#songForm.desktop-song-editor > #addError,
+#songForm.desktop-song-editor > #editMaintenance,
+#songForm.desktop-song-editor > .section-label {
+    grid-column: 1/-1;
+}
+#songForm.desktop-song-editor > .dialog-actions {
+    position: sticky;
+    bottom: -16px;
+    background: var(--panel);
+    z-index: 2;
+    padding: 12px 0;
+    margin: 0;
+    border-top: 1px solid var(--line);
+}
+#timelineDialog [hidden],
+#songForm.desktop-song-editor [hidden] {
+    display: none !important;
+}
+#timelineDialog .preview-transport > label {
+    white-space: nowrap;
+    flex: none;
+}
+#timelineDialog .preview-transport > label input[type='range'] {
+    width: 140px;
+}
+#timelineDialog .timeline-preview {
+    align-content: start;
+}
+#timelineDialog .timeline-preview > figure,
+#timelineDialog #timelineStage {
+    height: clamp(120px, 16vh, 180px);
+}
+@media (min-width: 851px) {
+    #timelineDialog #timelineViewport {
+        height: clamp(180px, calc(100dvh - 520px), 560px);
+        min-height: 180px;
+    }
+    #timelineDialog .timeline-workspace {
+        flex: 1 0 auto;
+    }
+}
+@media (max-width: 850px) {
+    #timelineDialog .timeline-editor-top {
+        grid-template-columns: 1fr;
+    }
+    .editor-transport {
+        flex-wrap: wrap;
+    }
+    #editorSeek {
+        flex-basis: 50%;
+    }
+    #songForm.desktop-song-editor {
+        grid-template-columns: 1fr;
+    }
+    .desktop-song-editor > .editor-category-nav {
+        grid-row: auto;
+        position: static;
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+    #songForm.desktop-song-editor > .settings-section {
+        grid-column: 1;
+        grid-row: auto;
+        max-height: none;
+    }
+    .editor-menu-body {
+        position: fixed;
+        top: 110px;
+        left: 16px;
+        max-height: 65vh;
+        overflow: auto;
+    }
+    #timelineDialog .timeline-preview {
+        order: -1;
+    }
+}

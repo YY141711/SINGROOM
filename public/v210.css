@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* v2.10: keep the existing touch targets and dark/pink palette. */
+.detail-columns,
+.remote-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 0.75fr);
+    gap: 24px;
+    align-items: start;
+}
+.detail-key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+.detail-actions {
+    display: grid;
+    gap: 12px;
+}
+.detail-actions button {
+    width: 100%;
+}
+.detail-previews {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 12px 0 20px;
+}
+#detailDuration {
+    color: var(--muted, #b8b2c2);
+}
+#detailMemo {
+    margin: 14px 0;
+    color: var(--muted, #b8b2c2);
+}
+#detailMemoText {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+#detailVersions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+.remote-mix {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+}
+.remote-mix label {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr) 56px;
+    gap: 10px;
+    align-items: center;
+}
+.remote-mix input[type='range'] {
+    width: 100%;
+    min-width: 0;
+}
+.remote-mix output {
+    text-align: right;
+}
+.remote-mix .key {
+    grid-column: auto;
+}
+.remote-mix label:has(input[type='checkbox']) {
+    display: flex;
+    gap: 12px;
+    line-height: 1.6;
+}
+.detail-key > span {
+    flex-basis: 100%;
+}
+.remote-columns .controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.touch-date {
+    display: none;
+    color: var(--muted, #b8b2c2);
+    font-size: 14px;
+    white-space: nowrap;
+}
+body.touch-mode .touch-date {
+    display: inline-block;
+}
+#stageBlackout {
+    position: absolute;
+    inset: 0;
+    background: #000;
+    z-index: 95;
+    pointer-events: none;
+    animation: scene-dark 1s ease both;
+}
+#stageBlackout[hidden] {
+    display: none;
+}
+@keyframes scene-dark {
+    0% {
+        opacity: 0;
+    }
+    20%,
+    100% {
+        opacity: 1;
+    }
+}
+.youtube-no-hover #ytAudioWrap iframe,
+.youtube-no-hover #ytVisualWrap iframe {
+    pointer-events: none;
+}
+.interlude-line {
+    text-align: center;
+}
+.rolling-word.chorus-line .rolling-base {
+    -webkit-text-fill-color: #ffe079;
+    color: #ffe079;
+}
+@media (max-width: 680px) {
+    .detail-columns,
+    .remote-columns {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+    .remote-mix label {
+        grid-template-columns: 84px minmax(0, 1fr) 48px;
+    }
+    .touch-date {
+        font-size: 11px;
+    }
+    .detail-previews {
+        gap: 8px;
+    }
+}
+
+#touchDate {
+    display: none;
+}
+.touch-mode #touchDate {
+    display: inline-block;
+    color: #b8b2c2;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #stageBlackout {
+        animation: none;
+        opacity: 1;
+    }
+}

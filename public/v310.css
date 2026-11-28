@@ -1,0 +1,78 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+.touch-mode #touchHome {
+    padding: 2vh 16px;
+}
+.touch-mode .home-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    gap: 12px;
+    margin-top: 16px;
+}
+.touch-mode .home-grid > button {
+    min-height: 22vh;
+}
+.touch-mode .home-grid > .home-history {
+    grid-column: 1/-1;
+    min-height: 15vh;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+}
+.home-grid span svg {
+    width: 64px;
+    height: 64px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+#detailDuration {
+    font-size: clamp(20px, 1.6vw, 28px);
+    font-weight: 700;
+    color: #f9f8fc;
+    margin: 10px 0 14px;
+}
+.piano-key.song-range {
+    stroke: #65c7ff;
+    stroke-width: 2;
+}
+.piano-legend {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    font-size: clamp(14px, 1.2vw, 22px);
+}
+.piano-legend > span:first-child {
+    color: #ff8cb6;
+}
+.piano-legend > span:nth-child(2) {
+    color: #65c7ff;
+}
+.range-piano {
+    max-height: 110px;
+}
+@media (max-width: 650px) {
+    .touch-mode .home-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .touch-mode .home-grid > button {
+        min-height: 18vh;
+    }
+    .home-grid span svg {
+        width: 46px;
+        height: 46px;
+    }
+}
+
+#pitchCanvas {
+    min-height: 140px;
+}
+
+.piano-key.white.song-range,
+.piano-key.black.song-range {
+    stroke: #65c7ff;
+    stroke-width: 2;
+}

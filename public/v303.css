@@ -1,0 +1,71 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+.caption-split-dialog {
+    width: min(900px, 95vw);
+}
+.split-text-scroll {
+    overflow-x: auto;
+    padding: 24px 12px;
+}
+.split-text {
+    position: relative;
+    display: inline-flex;
+    white-space: pre;
+    font-size: 28px;
+    font-weight: 700;
+}
+.split-marker {
+    position: absolute;
+    top: -12px;
+    bottom: -12px;
+    width: 44px;
+    transform: translateX(-20px);
+    cursor: ew-resize;
+    touch-action: none;
+}
+.split-marker:focus-visible {
+    outline: 2px solid var(--pink);
+}
+.split-preview {
+    font-size: 22px;
+    overflow-wrap: anywhere;
+}
+.split-preview p {
+    margin: 12px 0;
+    white-space: pre-wrap;
+}
+.timeline-ruby-preview {
+    font-size: 18px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.timeline-cue-reading {
+    font-size: 10px;
+    fill: #fff;
+}
+.cue-ruby-preview {
+    margin: 10px 0;
+    font-size: 18px;
+    white-space: pre-wrap;
+}
+
+.split-marker::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 20px;
+    border-left: 3px solid var(--pink);
+}
+
+.managed-file-input {
+    display: none !important;
+}
+.file-choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin-top: 8px;
+}
+.file-choice-status {
+    flex: 1 1 180px;
+    overflow-wrap: anywhere;
+}

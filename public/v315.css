@@ -1,0 +1,84 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#timelineSvg .timeline-import-ghost {
+    opacity: 0.32;
+    pointer-events: none;
+}
+#timelineSvg .timeline-import-ghost rect {
+    fill: #ef79af;
+    stroke: #ef79af;
+    stroke-dasharray: 4 2;
+}
+#timelineSvg .timeline-import-ghost text {
+    fill: #ef79af;
+}
+#timelineDialog .timeline-import-options .timeline-import-follow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 220px;
+    flex: initial;
+}
+#timelineDialog .timeline-import-options input[type='checkbox'] {
+    margin: 0;
+    flex: none;
+}
+
+#timelineTapDialog #timelineTapPreviewSlot > .timeline-preview {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: 100%;
+    margin: 16px 0;
+}
+#timelineTapDialog .timeline-video-preview,
+#timelineTapDialog #timelineStage {
+    position: relative;
+    height: 240px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    background: #172036;
+}
+#timelineTapDialog #timelineLyrics {
+    font-size: clamp(16px, 2vw, 24px);
+    cursor: default;
+    pointer-events: none;
+}
+#timelineTapDialog .preview-transport {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    padding: 12px;
+    background: #262a36;
+    border-radius: 12px;
+}
+#timelineTapDialog #timelineAudio {
+    flex: 1;
+    min-width: 180px;
+    width: auto;
+    margin: 0;
+}
+#timelineTapDialog .preview-transport label {
+    margin: 0;
+}
+#timelineTapDialog #timelineTapLine {
+    font-size: 18px;
+    line-height: 1.8;
+}
+#timelineTapDialog #timelineTapPanel > .row {
+    display: flex;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+@media (max-width: 600px) {
+    #timelineTapDialog #timelineTapPreviewSlot > .timeline-preview {
+        grid-template-columns: 1fr;
+    }
+    .timeline-overlay#timelineTapDialog .timeline-video-preview,
+    .timeline-overlay#timelineTapDialog #timelineStage {
+        height: 180px;
+    }
+}

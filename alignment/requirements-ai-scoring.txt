@@ -1,0 +1,4 @@
+# Optional local pitch re-analysis. Models are never bundled in SINGROOM releases.
+# Register a trusted local PESTO checkpoint in the scoring page before use.
+pesto-pitch==2.0.1
+imageio-ffmpeg==0.6.0

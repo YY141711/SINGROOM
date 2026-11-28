@@ -1,0 +1,47 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Preserve existing touch design; management actions share one header row. */
+.song-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+.song-page-header .detail-management {
+    margin: 0;
+    justify-content: flex-end;
+    margin-left: auto;
+}
+.song-page-header button {
+    min-height: 48px;
+    margin: 0 !important;
+}
+#micLatencyTestPanel {
+    grid-column: 1/-1;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+}
+#micLatencyTestPanel[hidden] {
+    display: none !important;
+}
+#micLatencyCue {
+    display: block;
+    text-align: center;
+    font-size: 48px;
+    min-height: 80px;
+    padding: 16px;
+    background: #191c25;
+    border-radius: 12px;
+}
+#micLatencyCue[data-active='true'] {
+    color: var(--pink, #f58ab5);
+}
+#timelineSvg [data-band-move] {
+    cursor: grab;
+}
+#timelineSvg [data-scale],
+#timelineSvg [data-cue-scale] {
+    cursor: ew-resize;
+}

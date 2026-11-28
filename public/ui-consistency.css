@@ -1,0 +1,580 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+:root {
+    --control-radius: 8px;
+    --surface-border: #30333e;
+}
+#timelineDialog .timeline-pane-stack:not(.unified) {
+    grid-template-rows: 24px minmax(0, var(--cue-pane-height, 150px)) 8px minmax(0, 1fr);
+}
+#timelineDialog .timeline-pane-stack.unified {
+    grid-template-rows: 24px minmax(0, 1fr);
+}
+.timeline-pane-divider {
+    cursor: ns-resize;
+    background: var(--line);
+    touch-action: none;
+}
+.timeline-pane-divider:hover {
+    background: var(--muted);
+}
+#timelineDialog #timelineViewport {
+    scrollbar-width: thin;
+    overflow-x: hidden;
+}
+#timelineViewport::-webkit-scrollbar:horizontal {
+    height: 0;
+}
+#timelineDialog #timelineContext:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+#timelineDialog #timelineContext button {
+    flex: none;
+    height: auto;
+    min-height: 38px;
+    line-height: 1.4;
+    padding: 8px 12px;
+    margin: 0;
+}
+#timelineNoteSvg,
+#timelineSvg {
+    max-height: none;
+    flex: none;
+}
+.preview-editor-entry {
+    border-color: var(--pink) !important;
+    font-weight: 700;
+}
+.desktop-song-editor > .editor-category-nav {
+    min-height: calc(100dvh - 140px);
+    padding-block: 32px;
+}
+.settings-sidebar {
+    padding-block: 48px;
+    max-height: calc(100dvh - 160px);
+    overflow: auto;
+}
+#editMaintenance {
+    margin-top: auto;
+    margin-bottom: 32px;
+}
+#addDialog h2,
+#addDialog h3,
+#addDialog summary,
+#settingsDialog h2,
+#settingsDialog h3,
+#settingsDialog summary {
+    color: #e0e3ec;
+}
+.touch-mode #touchHome {
+    padding-inline: 3vw;
+}
+.touch-mode .home-grid > button[data-search] {
+    min-height: 27vh;
+    font-size: clamp(20px, 2.4vw, 34px);
+}
+.touch-mode .home-grid > button[data-search] span {
+    font-size: 1.25em;
+}
+.settings-topbar {
+    margin: 0;
+    padding: 12px 16px;
+    top: 0;
+}
+.settings-topbar .menu-back {
+    position: static;
+    margin: 0;
+}
+.settings-topbar h2 {
+    margin: 0;
+    padding: 0;
+    font-size: 18px;
+}
+#settingsDialog {
+    padding: 0;
+}
+.settings-layout {
+    padding: 16px;
+}
+.settings-topbar > .primary {
+    margin-left: auto !important;
+}
+.update-drop-zone {
+    width: min(100%, 440px);
+    min-height: 280px;
+    align-items: center;
+    text-align: center;
+    margin: 16px auto;
+}
+.update-drop-zone::before {
+    content: '⇧';
+    font-size: 56px;
+    color: var(--muted);
+    line-height: 1;
+}
+#setupButtons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+#setupButtons > button {
+    margin: 0;
+    padding: 16px;
+    text-align: left;
+    font-size: 16px;
+}
+#setupButtons small {
+    font-size: 12px;
+    color: #abb3c4;
+}
+#setupStorageSummary {
+    display: none;
+}
+@media (max-width: 650px) {
+    .desktop-song-editor > .editor-category-nav {
+        min-height: 0;
+    }
+    .settings-topbar {
+        flex-wrap: wrap;
+    }
+}
+/* Lock checkbox geometry against older form/grid min-height rules. */
+body input[type='checkbox'] {
+    width: 19px !important;
+    height: 19px !important;
+    min-width: 19px !important;
+    max-width: 19px !important;
+    min-height: 19px !important;
+    max-height: 19px !important;
+    aspect-ratio: 1;
+    align-self: center;
+    box-sizing: border-box;
+}
+@media (hover: hover) {
+    button.selected:hover,
+    button.enabled:hover,
+    button[aria-current='page']:hover,
+    button[aria-pressed='true']:hover,
+    button.primary:hover {
+        filter: none !important;
+    }
+}
+.drop-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+.update-drop-zone {
+    position: relative;
+}
+.scoring-page:not([hidden]) {
+    display: block;
+    width: 100%;
+    padding: 24px;
+}
+#scoringDialog.scoring-page {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    position: static;
+}
+#addDialog h2,
+#settingsDialog h2 {
+    color: #adb4c5;
+}
+.settings-layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 24px;
+}
+.settings-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    align-self: start;
+}
+.settings-sidebar button {
+    text-align: left;
+}
+.settings-sidebar [aria-current='page'] {
+    border-color: var(--pink);
+    background: #422536;
+}
+#songForm .editor-category-nav > button[aria-current='page']:hover {
+    background: #422536;
+    border-color: var(--pink);
+}
+.settings-content {
+    min-width: 0;
+}
+.settings-content .settings-section {
+    margin: 0;
+}
+.settings-content .settings-section > summary {
+    list-style: none;
+    color: #adb4c5;
+    cursor: default;
+}
+.settings-content .settings-section > summary::-webkit-details-marker {
+    display: none;
+}
+#addDialog {
+    padding: 0;
+}
+#addDialog .song-editor-topbar {
+    top: 0;
+    margin: 0;
+    padding: 12px 16px;
+}
+#songForm.desktop-song-editor {
+    padding: 16px;
+}
+.desktop-song-editor > .editor-category-nav {
+    top: 72px;
+}
+#addDialog h3,
+#addDialog summary,
+#settingsDialog h3,
+#settingsDialog summary,
+.settings-section h3 {
+    color: #adb4c5;
+}
+@media (max-width: 650px) {
+    .settings-layout {
+        grid-template-columns: 150px minmax(0, 1fr);
+        gap: 12px;
+    }
+}
+.update-drop-zone {
+    min-height: 150px;
+    padding: 24px;
+    border: 2px dashed var(--muted);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+    background: var(--bg);
+    cursor: pointer;
+}
+.update-drop-zone.drag-over {
+    border-color: var(--pink);
+    background: #422536;
+}
+#settingsDialog button {
+    margin: 5px 8px 5px 0;
+}
+#setupButtons button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    white-space: normal;
+}
+#setupButtons small {
+    white-space: pre-line;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.5;
+}
+#settingsDialog .dialog-actions {
+    gap: 12px;
+}
+.scoring-sidebar [aria-pressed='true'] {
+    border-color: var(--pink);
+    background: #422536;
+}
+button:not(:disabled):active,
+button[aria-disabled='true']:active {
+    filter: brightness(0.7) !important;
+}
+.editor-category-nav > button:not(:disabled):hover {
+    background: #30333e;
+    border-color: var(--surface-border);
+}
+#timelineDialog .timeline-pane-stack:not(.unified) {
+    grid-template-rows: 24px minmax(0, var(--cue-pane-height, 150px)) 8px minmax(0, 1fr);
+}
+#timelineNoteSvg [data-kind] {
+    cursor: move;
+}
+#timelineNoteSvg [data-scale],
+#timelineNoteSvg [data-cue-scale] {
+    cursor: ew-resize;
+    pointer-events: all;
+}
+#timelineNoteSvg [data-band-move] {
+    cursor: grab;
+}
+#userDetailPage {
+    zoom: 1 !important;
+    overflow: auto;
+    max-height: calc(100dvh - 100px);
+}
+.profile-view-buttons {
+    display: flex;
+    gap: 10px;
+    margin: 16px 0;
+}
+.profile-view-buttons .selected {
+    border-color: var(--pink);
+    background: #422536;
+}
+#settingsDialog {
+    width: min(1200px, 95vw);
+    max-width: 95vw;
+}
+#settingsDialog > .settings-section {
+    padding: 20px;
+    margin: 16px 0;
+}
+#settingsDialog > .settings-section > summary {
+    color: #adb4c5;
+    font-weight: 700;
+}
+#scoringDialog {
+    width: min(850px, 94vw);
+}
+.scoring-layout {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 24px;
+    min-height: 300px;
+}
+.scoring-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.scoring-sidebar .scoring-off {
+    margin-top: auto;
+}
+.scoring-description {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.scoring-description > button {
+    margin-top: auto;
+}
+.scoring-description [aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: default;
+}
+@media (max-width: 600px) {
+    .scoring-layout {
+        grid-template-columns: 130px minmax(0, 1fr);
+        gap: 12px;
+    }
+}
+/* Structural controls share a shape; avatars, piano keys and tracks keep their geometry. */
+button,
+input:not([type='range']):not([type='checkbox']):not([type='radio']),
+select,
+textarea,
+dialog,
+details,
+.song-card,
+.editor-tool-menu > summary {
+    border-radius: var(--control-radius) !important;
+}
+input[type='checkbox'],
+#timelineDialog input[type='checkbox'],
+#timelineTapDialog input[type='checkbox'] {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    width: 19px;
+    height: 19px;
+    min-width: 19px;
+    min-height: 19px;
+    flex: 0 0 19px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid var(--muted);
+    border-radius: 3px;
+    background: var(--bg);
+    vertical-align: middle;
+    cursor: pointer;
+}
+input[type='checkbox']:checked {
+    background: var(--pink);
+    border-color: var(--pink);
+}
+input[type='checkbox']:checked::after {
+    content: '✓';
+    color: white;
+    font-size: 16px;
+    line-height: 18px;
+    font-weight: 700;
+}
+label:has(> input[type='checkbox']) {
+    display: flex !important;
+    align-items: center !important;
+    flex-direction: row !important;
+    gap: 8px;
+    line-height: 1.5;
+}
+label > input[type='checkbox'] {
+    margin: 0 !important;
+}
+button:not(:disabled),
+summary,
+a,
+label:has(> input[type='checkbox']) {
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+}
+@media (hover: hover) {
+    button:not(:disabled):hover,
+    summary:hover {
+        filter: brightness(1.12);
+    }
+    label:has(> input[type='checkbox']:not(:disabled)):hover {
+        color: var(--text, #f9f8fc);
+    }
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+    outline: 2px solid var(--pink);
+    outline-offset: 2px;
+}
+button:disabled,
+input:disabled {
+    cursor: default;
+}
+#timelineDialog .editor-inspector,
+#timelineDialog .timeline-preview,
+#timelineDialog .timeline-preview > figure,
+#timelineDialog .timeline-preview > div {
+    background: var(--panel);
+    border-color: var(--surface-border);
+    border-radius: var(--control-radius);
+}
+#timelineDialog {
+    background: var(--panel);
+}
+.settings-section,
+#songForm.desktop-song-editor > .settings-section {
+    border-color: var(--surface-border);
+}
+.desktop-song-editor > .editor-category-nav {
+    min-height: min(640px, calc(100dvh - 160px));
+}
+#editMaintenance {
+    margin-top: auto;
+    padding: 16px 8px 8px;
+    background: transparent;
+    border: 0;
+    border-top: 1px solid var(--surface-border);
+    border-radius: 0;
+}
+#editMaintenance > summary {
+    display: block;
+    list-style: none;
+    padding: 0 4px 10px;
+    background: transparent;
+    cursor: default;
+    filter: none;
+}
+#editMaintenance > summary::marker {
+    content: '';
+}
+#editMaintenance > summary::-webkit-details-marker {
+    display: none;
+}
+#editMaintenance > button {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 10px;
+    padding: 9px 12px;
+}
+/* Final workspace layout overrides legacy compact rules above. */
+.update-drop-zone {
+    width: min(100%, 360px);
+    min-height: 260px;
+    aspect-ratio: 1;
+    align-items: center;
+    text-align: center;
+}
+.touch-mode .home-grid > button[data-search] svg {
+    width: clamp(48px, 6vw, 72px);
+    height: clamp(48px, 6vw, 72px);
+}
+#addDialog h2,
+#addDialog h3,
+#addDialog summary,
+#settingsDialog h2,
+#settingsDialog h3,
+#settingsDialog summary {
+    color: #e0e3ec;
+}
+.desktop-song-editor > .editor-category-nav {
+    min-height: calc(100dvh - 140px);
+    padding-block: 32px;
+}
+#editMaintenance {
+    margin-top: auto;
+    margin-bottom: 0;
+}
+.settings-topbar {
+    margin: 0;
+    padding: 12px 16px;
+}
+.settings-sidebar {
+    top: 72px;
+    padding-block: 48px;
+}
+#settingsDialog .genre-row {
+    gap: 6px;
+    padding: 3px 0;
+}
+#settingsDialog .genre-row button {
+    min-height: 32px;
+    height: 32px;
+    padding: 3px 8px;
+    margin: 0;
+}
+#settingsDialog #setupButtons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+#settingsDialog #setupButtons button {
+    width: 100%;
+    text-align: left;
+    margin: 0;
+    padding: 16px;
+    align-items: flex-start;
+}
+#settingsDialog #setupButtons small {
+    font-size: 12px;
+    color: #abb3c4;
+}
+@media (max-width: 650px) {
+    .desktop-song-editor > .editor-category-nav {
+        min-height: 0;
+    }
+}
+@media (max-width: 850px) {
+    .desktop-song-editor > .editor-category-nav {
+        min-height: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    button,
+    summary,
+    a,
+    label {
+        transition: none !important;
+    }
+}

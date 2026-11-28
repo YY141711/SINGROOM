@@ -1,0 +1,126 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Preserve SINGROOM colors, spacing and large touch targets. */
+.bgm-settings {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    margin: 16px 0;
+}
+.bgm-settings h4 {
+    font-size: 20px;
+    margin: 0 0 12px;
+}
+.bgm-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0;
+    flex-wrap: wrap;
+}
+.bgm-item span {
+    flex: 1 1 180px;
+    overflow-wrap: anywhere;
+}
+.bgm-item audio {
+    max-width: 100%;
+    height: 42px;
+    flex: 1 1 230px;
+}
+.bgm-item button {
+    min-height: 48px;
+}
+#stageControlNotice {
+    position: absolute;
+    left: 50%;
+    top: 44%;
+    transform: translate(-50%, -50%);
+    z-index: 12;
+    font-size: clamp(20px, 3cqw, 48px);
+    font-weight: 700;
+    background: #101218d9;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 32px;
+    pointer-events: none;
+    white-space: nowrap;
+}
+#stageControlNotice[hidden],
+.metrics > [hidden] {
+    display: none !important;
+}
+.remote-guide-levels {
+    display: flex;
+    gap: 12px;
+}
+.remote-guide-levels button {
+    flex: 1;
+    min-height: 48px;
+}
+.remote-guide-levels button[aria-pressed='true'] {
+    background: var(--pink);
+    border-color: var(--pink);
+}
+.remote-fine p {
+    margin: 8px 0 16px;
+}
+.remote-fine button {
+    margin: 4px 8px 4px 0;
+}
+.range-piano {
+    display: block;
+    width: 100%;
+    max-height: 88px;
+    margin: 16px 0;
+}
+.piano-key.white {
+    fill: #3c414d;
+    stroke: #101218;
+}
+.piano-key.black {
+    fill: #12151c;
+    stroke: #4b5160;
+}
+.piano-key.white.in-range {
+    fill: #fff2f6;
+    stroke: #c76b8e;
+}
+.piano-key.black.in-range {
+    fill: #fb447d;
+    stroke: #ff98b8;
+}
+.technique-mark {
+    width: 22px;
+    height: 22px;
+    vertical-align: middle;
+    margin-right: 6px;
+    color: #ff98b8;
+}
+#profileFavoriteList {
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+#profileFavoriteList[hidden] {
+    display: none !important;
+}
+#stageResult .multi-results {
+    overflow: auto;
+    max-height: calc(100% - 120px);
+}
+@media (max-width: 600px) {
+    .bgm-settings {
+        padding: 12px;
+    }
+    .bgm-item audio {
+        flex-basis: 100%;
+    }
+    .remote-guide-levels {
+        gap: 8px;
+    }
+    .remote-fine button {
+        font-size: 12px;
+        padding: 10px;
+    }
+    .bgm-item button {
+        width: 100%;
+    }
+}

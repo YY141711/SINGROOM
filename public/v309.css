@@ -1,0 +1,295 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#timelineDialog[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+#timelineDialog > h2 {
+    min-height: 32px;
+    margin-bottom: 0;
+}
+#timelineDialog > .timeline-tools {
+    gap: 8px;
+    align-items: start;
+    flex-wrap: nowrap;
+}
+.timeline-history {
+    margin: 0;
+    flex: none;
+}
+.timeline-actions {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.timeline-actions .timeline-import-tools,
+.timeline-actions .timeline-sync-tools {
+    justify-content: flex-end;
+    gap: 8px;
+}
+.timeline-tools button {
+    padding: 9px 12px;
+    min-height: 36px;
+}
+.timeline-actions label {
+    margin: 0;
+    align-self: center;
+}
+#timelineDialog .timeline-workspace {
+    display: block;
+    margin-top: 0;
+    min-height: 0;
+    flex: 1;
+}
+#timelineDialog .timeline-preview {
+    position: absolute;
+    top: 130px;
+    right: 16px;
+    width: min(44vw, 600px);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+#timelineDialog .timeline-preview > *,
+#timelineDialog #timelineStage {
+    height: 140px;
+}
+#timelineDialog .timeline-left {
+    min-height: 0;
+    height: 100%;
+    gap: 8px;
+}
+#timelineDialog .timeline-source-selectors,
+#timelineTempoPanel,
+#timelineDialog .timeline-correction-tools {
+    max-width: calc(100% - min(46vw, 620px));
+}
+#timelineDialog #timelineViewport {
+    min-height: 260px;
+    flex: 1 0 260px;
+}
+#timelineDialog .timeline-correction-tools label {
+    max-width: 110px;
+}
+#timelineDialog .timeline-correction-tools {
+    gap: 8px;
+}
+.timeline-correction-tools button {
+    padding: 8px 12px;
+}
+.timeline-zoom {
+    margin: 0 !important;
+    max-width: 100% !important;
+}
+.timeline-overlay {
+    width: min(960px, 95vw);
+    max-height: 90vh;
+    overflow: auto;
+}
+.timeline-overlay h2 {
+    margin-left: 100px;
+}
+.timeline-overlay #timelineSyncPanel,
+.timeline-overlay #timelineTapPanel {
+    margin: 12px 0;
+    padding: 0;
+    border: 0;
+}
+.timeline-overlay .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.alignment-review {
+    max-height: none;
+}
+.alignment-review-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+.alignment-review-row button {
+    text-align: left;
+}
+.alignment-review-row details {
+    grid-column: 1/-1;
+}
+.confidence-score {
+    font-size: 18px;
+    color: #72c9a7;
+}
+.confidence-warning {
+    font-size: 18px;
+    color: #ffb75d;
+}
+.confidence-word {
+    display: inline-block;
+    padding: 6px 10px;
+    margin: 4px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+.edit-recommended {
+    background: #7b1e32 !important;
+    color: #ffb1bd !important;
+}
+.song-page-header {
+    position: relative;
+}
+.song-status {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+.touch-date {
+    font-size: clamp(14px, 1.3vw, 20px) !important;
+}
+body.touch-mode #settings {
+    display: none;
+}
+#stageResult .result-heading p {
+    font-size: clamp(22px, 2.2vw, 42px);
+}
+#stageResult .result-analysis {
+    font-size: clamp(18px, 1.5vw, 30px);
+    gap: 16px;
+}
+#stageResult .result-analysis span {
+    font-size: inherit;
+}
+#stageResult .vibrato-details {
+    font-size: clamp(16px, 1.3vw, 25px);
+}
+@media (max-width: 950px) {
+    #timelineDialog .timeline-preview {
+        width: 44vw;
+        top: 185px;
+    }
+    #timelineDialog .timeline-preview > *,
+    #timelineDialog #timelineStage {
+        height: 110px;
+    }
+    #timelineDialog .timeline-source-selectors,
+    #timelineDialog .timeline-correction-tools {
+        max-width: 52%;
+    }
+    #timelineDialog > .timeline-tools {
+        flex-wrap: wrap;
+    }
+    .timeline-actions {
+        flex-basis: 100%;
+    }
+    #timelineDialog #timelineViewport {
+        min-height: 260px;
+    }
+}
+@media (max-width: 600px) {
+    #timelineDialog .timeline-preview {
+        position: static;
+        width: 100%;
+        margin: 8px 0;
+    }
+    #timelineDialog .timeline-workspace {
+        display: flex;
+        flex-direction: column;
+    }
+    #timelineDialog .timeline-source-selectors,
+    #timelineDialog .timeline-correction-tools {
+        max-width: 100%;
+    }
+    .timeline-overlay .form-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.song-status {
+    float: right;
+    max-width: 65%;
+    margin-left: 12px;
+}
+
+.song-card .edit-recommended {
+    display: inline-block !important;
+    margin-right: 8px;
+}
+.song-status .badge {
+    font-size: clamp(12px, 1vw, 16px);
+    padding: 5px 8px;
+    float: none;
+}
+#timelineRestoreSelection {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.touch-mode #touchNav {
+    grid-template-columns: repeat(8, minmax(0, 1fr)) minmax(86px, 0.6fr);
+}
+#touchSettings {
+    white-space: nowrap;
+    overflow-wrap: normal !important;
+    padding: 8px;
+}
+.alignment-results > .alignment-review {
+    max-height: 260px;
+    overflow: auto;
+}
+#timelineDialog .timeline-workspace {
+    flex: 1 0 auto;
+    min-height: min-content;
+}
+#timelineDialog .timeline-left {
+    height: auto;
+}
+#timelineDialog .timeline-footer {
+    position: static;
+    flex: none;
+}
+
+#detailTitle {
+    clear: both;
+}
+
+#timelineDialog > .timeline-tools,
+#timelineDialog > h2,
+#timelineDialog > #timelineStatus,
+#timelineDialog > .timeline-correction-tools,
+#timelineDialog > .timeline-ruby-preview,
+#timelineDialog > .timeline-footer {
+    flex-shrink: 0;
+}
+#timelineDialog .timeline-tools {
+    min-height: min-content;
+}
+#timelineDialog .timeline-workspace {
+    display: flex;
+    flex-direction: column;
+}
+#timelineDialog .timeline-left {
+    flex: 1;
+}
+.confidence-unrated {
+    color: var(--muted);
+}
+
+#timelineDialog #timelineStatus {
+    max-width: calc(100% - min(46vw, 620px));
+}
+@media (max-width: 950px) {
+    #timelineDialog #timelineStatus {
+        max-width: 52%;
+    }
+}
+@media (max-width: 600px) {
+    #timelineDialog #timelineStatus {
+        max-width: 100%;
+    }
+}

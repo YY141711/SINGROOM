@@ -1,0 +1,173 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#timelineDialog {
+    overflow: auto;
+    grid-template-rows: auto auto auto minmax(360px, 1fr) auto auto;
+}
+#timelineDialog > .timeline-tools {
+    display: flex;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 20px 32px;
+    padding-right: min(48vw, 660px);
+}
+.timeline-history,
+.timeline-import-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.timeline-history {
+    margin-right: 20px;
+}
+#timelineDialog .timeline-preview {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: min(46vw, 640px);
+    top: 16px;
+    right: 16px;
+}
+#timelineDialog #timelineStage,
+.timeline-video-preview {
+    height: 160px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    background: #172036;
+}
+.timeline-video-preview {
+    margin: 0;
+    position: relative;
+}
+#timelineMV {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+#timelineMV[hidden] {
+    display: none;
+}
+.timeline-video-preview > p {
+    padding: 16px;
+    margin: 0;
+    color: var(--muted);
+}
+#timelineDialog #timelineStatus,
+#timelineDialog .timeline-left > label,
+#timelineDialog .timeline-left > details,
+.timeline-source-selectors {
+    max-width: calc(100% - min(48vw, 660px));
+}
+.timeline-source-selectors {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.timeline-source-selectors label {
+    flex: 1;
+    min-width: 160px;
+    margin: 0;
+}
+#timelineFields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+}
+#timelineFields > .timeline-time-field {
+    flex: 0 0 90px;
+}
+#timelineNoteFields {
+    display: flex;
+    gap: 12px;
+    flex: 1 1 300px;
+    min-width: 0;
+    align-items: flex-end;
+}
+#timelineNoteFields > #timelineLyricLabel {
+    flex: 1;
+    min-width: 0;
+}
+#timelineNoteFields > #timelinePitchLabel {
+    flex: 0 0 90px;
+}
+#timelineFields > .timeline-part-field {
+    flex: 0 1 140px;
+}
+#timelineFields > .timeline-display-field {
+    flex: 0 1 170px;
+}
+#timelineDialog #timelineViewport {
+    min-height: 180px;
+}
+#timelineDialog .preview-transport {
+    gap: 16px;
+    margin: 8px 0;
+}
+.timeline-source-selectors select {
+    margin-top: 4px;
+}
+@media (max-width: 950px) {
+    #timelineDialog > .timeline-tools {
+        padding-right: 0;
+    }
+    #timelineDialog .timeline-workspace {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    #timelineDialog .timeline-preview {
+        position: static;
+        order: -1;
+        align-self: stretch;
+        width: 100%;
+    }
+    #timelineDialog .timeline-left {
+        height: auto;
+        min-height: 440px;
+    }
+    #timelineDialog #timelineStatus,
+    #timelineDialog .timeline-left > label,
+    #timelineDialog .timeline-left > details,
+    .timeline-source-selectors {
+        max-width: 100%;
+    }
+    #timelineDialog #timelineViewport {
+        height: 240px;
+        flex: none;
+    }
+    #timelineDialog #timelineStage,
+    .timeline-video-preview {
+        height: 140px;
+    }
+}
+#timelineDialog {
+    grid-template-rows: auto auto auto minmax(min-content, 1fr) auto auto;
+}
+#timelineDialog .timeline-workspace {
+    min-height: 480px;
+}
+#timelineDialog .timeline-left > * {
+    flex-shrink: 0;
+}
+#timelineDialog #timelineViewport {
+    flex: 1 0 180px;
+}
+#timelineTempoPanel {
+    max-width: calc(100% - min(48vw, 660px));
+}
+#timelineTempoPanel .form-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 950px) {
+    #timelineTempoPanel {
+        max-width: 100%;
+    }
+    #timelineDialog > h2 {
+        max-width: 100%;
+        margin-left: 100px;
+        padding-top: 0;
+    }
+}

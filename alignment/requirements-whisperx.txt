@@ -1,0 +1,2 @@
+# Optional adapter; install only when WhisperX is needed.
+whisperx==3.8.6

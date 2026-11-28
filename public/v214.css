@@ -1,0 +1,372 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* v2.14: align peer controls and keep song collections readable and scrollable. */
+.detail-metadata-row {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin: 12px 0 20px;
+}
+#detailCredits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    margin: 0 !important;
+}
+#detailCredits > div {
+    min-width: 90px;
+}
+.detail-metadata-row .detail-previews {
+    margin: 0;
+    align-items: stretch;
+}
+.detail-previews button,
+.detail-management button {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 !important;
+}
+.detail-management {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    grid-column: 1/-1;
+    margin-top: 8px;
+    flex-wrap: wrap;
+}
+.detail-management #detailRegisterVersion {
+    margin: 0;
+}
+#detailMemo {
+    display: none !important;
+}
+#detailDuration {
+    margin: 8px 0 0;
+    font-size: 16px;
+}
+.song-detail-grid {
+    grid-template-rows: auto auto auto auto;
+    gap: 16px 24px;
+}
+.detail-key {
+    grid-row: 2;
+}
+.detail-guide {
+    grid-row: 3;
+}
+.song-detail-grid .detail-actions {
+    grid-row: 2/4;
+    padding-top: 38px;
+}
+.detail-left > #detailTags {
+    grid-row: 1;
+}
+.detail-left > #detailVersions {
+    grid-row: 4;
+}
+.detail-key-controls {
+    grid-template-columns: 64px minmax(60px, 1fr) 64px 80px;
+    gap: 12px;
+}
+.detail-key #detailKeyRange,
+.detail-key .key-ruler {
+    width: calc(100% - 92px);
+    margin-right: 92px;
+}
+.detail-key .key-ruler {
+    font-variant-numeric: tabular-nums;
+}
+#library,
+.touch-mode #library,
+#discoveryItems:not(.genre-grid) {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    grid-template-columns: 1fr;
+}
+#library,
+#recommendationList,
+#history,
+#discoveryItems,
+#profileRecommendedList,
+#profileHistoryList,
+#peopleList,
+#lyricsPreview,
+#remoteLyricsText {
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding-right: 6px;
+}
+#library[hidden],
+#recommendationList[hidden],
+#history[hidden] {
+    display: none !important;
+}
+#library .song-card,
+#discoveryItems .song-card {
+    min-height: 104px;
+    width: 100%;
+    padding: 18px 42px 18px 20px;
+    text-align: left;
+}
+.touch-mode #recommendationList .song-card {
+    height: auto;
+    min-height: 94px;
+    padding: 16px 30px 16px 14px;
+}
+.touch-mode #recommendationList {
+    gap: 12px;
+}
+.touch-mode #recommendationList .song-card b {
+    font-size: 21px;
+    line-height: 1.4;
+    white-space: normal;
+}
+.touch-mode #recommendationList .song-card small {
+    font-size: 14px;
+    line-height: 1.5;
+    margin-top: 8px;
+}
+#history .history-row {
+    min-height: 112px;
+    padding: 20px 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+#history .history-row > div {
+    flex: 1;
+    min-width: 160px;
+}
+#history .history-row b {
+    font-size: 22px;
+    line-height: 1.4;
+}
+#history .history-row small {
+    display: block;
+    font-size: 14px;
+    margin-top: 8px;
+}
+#history .history-row button {
+    min-height: 48px;
+}
+#keyboard .keyboard-modifier {
+    background: #191c25;
+    border-color: #30333e;
+}
+#keyboard .keyboard-modifier:hover {
+    background: #262a36;
+}
+#touchNav button,
+#searchInputRow button,
+.dialog-actions button {
+    min-height: 48px;
+}
+.dialog-actions {
+    align-items: stretch;
+}
+.detail-previews {
+    gap: 12px;
+}
+#setupButtons {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+#setupButtons button {
+    min-height: 52px;
+    flex: 1 1 230px;
+}
+#setupStorageSummary,
+#menuConfirmSummary {
+    display: block;
+    background: #262a36;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 16px;
+    white-space: pre-line;
+    font-size: 17px;
+    line-height: 1.7;
+    margin: 12px 0 18px;
+}
+#menuConfirmSummary[hidden] {
+    display: none;
+}
+#instrumentalOptions[hidden] {
+    display: none !important;
+}
+#instrumentalOptions audio {
+    width: 100%;
+    margin-top: 10px;
+}
+@media (max-width: 850px) {
+    .detail-key,
+    .detail-guide,
+    .song-detail-grid .detail-actions {
+        grid-row: auto;
+    }
+    .song-detail-grid .detail-actions {
+        padding-top: 0;
+    }
+    .detail-metadata-row {
+        gap: 16px;
+    }
+}
+@media (max-width: 600px) {
+    .detail-key-controls {
+        grid-template-columns: 52px minmax(40px, 1fr) 52px 64px;
+        gap: 8px;
+    }
+    .detail-key #detailKeyRange,
+    .detail-key .key-ruler {
+        width: calc(100% - 72px);
+        margin-right: 72px;
+    }
+    .detail-key .key-ruler {
+        font-size: 10px;
+    }
+    .detail-management button {
+        flex: 1;
+    }
+    .detail-metadata-row .detail-previews {
+        width: 100%;
+    }
+    .detail-previews button {
+        flex: 1;
+        font-size: 13px;
+    }
+    #library .song-card b {
+        font-size: 21px;
+    }
+}
+.touch-mode #recommendations {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+.touch-mode #recommendations[hidden] {
+    display: none !important;
+}
+.touch-mode #recommendationList {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+.detail-key {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+}
+.detail-key > span {
+    line-height: 22px;
+}
+.detail-key-controls {
+    margin-top: 8px;
+}
+.detail-key-controls button {
+    height: 64px;
+    min-height: 64px;
+    aspect-ratio: auto;
+}
+.detail-key input {
+    margin-top: 12px;
+}
+.song-detail-grid .detail-actions {
+    padding-top: 30px;
+}
+#detailGuideLevels button {
+    min-height: 52px;
+}
+@media (max-width: 850px) {
+    .song-detail-grid .detail-actions {
+        padding-top: 0;
+    }
+}
+@media (max-width: 600px) {
+    .detail-key-controls button {
+        height: 52px;
+        min-height: 52px;
+    }
+}
+.detail-key {
+    padding: 0;
+    border: 0;
+}
+.detail-key #detailKeyRange {
+    margin-left: 0;
+    border: 0;
+}
+#songForm .row:has(> button),
+#settingsDialog .row:has(> button) {
+    align-items: stretch;
+}
+#songForm .row > button,
+#settingsDialog .row > button {
+    min-height: 48px;
+}
+.detail-key {
+    align-content: start;
+}
+.detail-guide {
+    align-content: end;
+}
+.detail-key-controls #detailOriginal {
+    font-size: 20px;
+    white-space: nowrap;
+}
+.row > button,
+.header-right > button {
+    min-height: 48px;
+}
+@media (max-width: 600px) {
+    .detail-key-controls #detailOriginal {
+        font-size: 16px;
+    }
+}
+
+/* Search rows must retain their content height inside a scrolling flex list. */
+#library .song-card,
+#recommendationList .song-card,
+#discoveryItems .song-card {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 6px;
+    height: auto;
+    box-sizing: border-box;
+}
+#library .song-card b,
+#recommendationList .song-card b,
+#discoveryItems .song-card b {
+    display: block;
+    line-height: 1.4;
+    margin: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+#library .song-card small,
+#recommendationList .song-card small,
+#discoveryItems .song-card small {
+    display: block;
+    margin: 0;
+    line-height: 1.5;
+}
+#library .song-card .badge,
+#recommendationList .song-card .badge {
+    margin: 0;
+    align-self: flex-start;
+}
+
+#library .card-chevron,
+#recommendationList .card-chevron {
+    font-size: 28px;
+    line-height: 1.4;
+}

@@ -1,0 +1,142 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#settingsDialog .settings-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 12px 18px;
+    gap: 12px;
+    min-height: 64px;
+}
+#settingsDialog .settings-topbar .menu-back {
+    position: static;
+    margin: 0;
+}
+#settingsDialog .settings-topbar #reopenWindows {
+    margin-left: auto;
+}
+#settingsDialog .settings-topbar #saveSettings {
+    margin-left: 0 !important;
+}
+#settingsDialog .settings-layout {
+    padding: 16px;
+}
+#settingsDialog #setupButtons {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+#settingsDialog #setupButtons .setup-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+}
+#settingsDialog #setupButtons .setup-row button {
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    padding: 12px 16px;
+    margin: 0;
+    font-size: 15px;
+}
+#settingsDialog #setupButtons .setup-row > button:first-child {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 5px;
+}
+#settingsDialog #setupButtons .setup-remove {
+    width: auto;
+    align-self: center;
+}
+#setupMeasuredStorage {
+    font-size: 18px;
+    font-weight: 700;
+    margin: 16px 0;
+}
+#addDialog .preview-editor-entry {
+    border-color: transparent !important;
+    background: #292c39;
+    box-shadow: inset 3px 0 var(--pink);
+    padding-left: 14px;
+}
+#userDetailPage {
+    overflow: hidden;
+    max-height: none;
+}
+#userDetail {
+    display: grid;
+    grid-template-columns: minmax(180px, 28%) minmax(0, 1fr);
+    gap: 24px;
+    height: 100%;
+    min-height: 0;
+}
+.profile-summary {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+    overflow: auto;
+    padding: 12px;
+    min-height: 0;
+}
+.profile-summary h1,
+.profile-summary p {
+    margin: 0;
+}
+.profile-summary .profile-view-buttons {
+    flex-direction: column;
+    width: 100%;
+}
+.profile-summary > img {
+    width: 90px;
+    height: 90px;
+    flex: none;
+    object-fit: cover;
+    border-radius: 50%;
+}
+.profile-content {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+.profile-content > [hidden] {
+    display: none !important;
+}
+#userDetail .profile-content > div:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100%;
+    max-height: 100% !important;
+    overflow: auto;
+    padding: 8px;
+}
+.profile-content .song-card {
+    text-align: left;
+    flex: none;
+    width: 100%;
+}
+#songPage {
+    overflow: auto;
+    min-height: 0;
+    max-height: none;
+}
+.song-detail-grid {
+    align-content: start;
+}
+@media (max-width: 650px) {
+    #userDetail {
+        grid-template-columns: minmax(120px, 34%) minmax(0, 1fr);
+        gap: 8px;
+    }
+    .profile-summary {
+        padding: 4px;
+        gap: 8px;
+    }
+    .profile-summary h1 {
+        font-size: 20px;
+    }
+}

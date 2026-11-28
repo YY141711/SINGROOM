@@ -1,0 +1,180 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Timeline editor follows AGENTS.md: existing dark panels, pink primary actions. */
+#timelineDialog {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    padding: 20px;
+    box-sizing: border-box;
+    overflow: auto;
+}
+#timelineDialog h2 {
+    margin: 8px 0;
+}
+#timelineDialog > p {
+    margin: 8px 0;
+    color: #b7c4d7;
+    font-size: 14px;
+}
+#timelineDialog .timeline-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 16px;
+    align-items: start;
+}
+#timelineDialog .timeline-left {
+    max-height: none;
+    overflow: visible;
+    min-width: 0;
+}
+#timelineDialog .timeline-preview {
+    position: sticky;
+    top: 60px;
+    padding: 0;
+    min-width: 0;
+}
+#timelineDialog #timelineStage {
+    height: 210px;
+    aspect-ratio: 16/9;
+    border: 1px solid #30333e;
+    border-radius: 12px;
+    cursor: default;
+}
+#timelineDialog #timelineStage {
+    width: 100%;
+    box-sizing: border-box;
+}
+#timelineDialog > .menu-back {
+    position: sticky;
+    top: 0;
+    float: left;
+    margin: 0 16px 8px 0;
+}
+#timelineDialog > h2 {
+    min-height: 38px;
+    padding-top: 8px;
+}
+#timelineDialog > .row {
+    clear: both;
+    justify-content: flex-start;
+    gap: 12px;
+    margin: 8px 0;
+}
+#timelineDialog #timelineLyrics {
+    pointer-events: none;
+    font-size: 18px;
+}
+#timelineViewport {
+    overflow: auto;
+    max-width: 100%;
+    border: 1px solid #30333e;
+    border-radius: 9px;
+    background: #101218;
+    touch-action: none;
+}
+#timelineDialog #timelineViewport {
+    max-height: none;
+    height: 402px;
+}
+#timelineSvg {
+    display: block;
+    user-select: none;
+    touch-action: none;
+}
+#timelineSvg [data-kind],
+#timelineSvg [data-scale],
+#timelineSvg [data-cue-scale] {
+    cursor: grab;
+}
+#timelineSvg [data-scale],
+#timelineSvg [data-cue-scale] {
+    cursor: ew-resize;
+}
+#timelineDialog .timeline-footer {
+    position: sticky;
+    bottom: -20px;
+    display: flex;
+    gap: 8px;
+    background: #191c25;
+    padding: 12px 0;
+    border-top: 1px solid #30333e;
+    z-index: 3;
+}
+#timelineDialog #timelineAudio {
+    width: min(100%, 700px);
+}
+#timelineSelection {
+    color: #b7c4d7;
+}
+.timeline-context {
+    position: absolute;
+    z-index: 10;
+    width: 250px;
+    max-height: 400px;
+    overflow: auto;
+    padding: 8px;
+    background: #191c25;
+    border: 1px solid #9399ab;
+    border-radius: 9px;
+    box-shadow: 0 8px 24px #0009;
+}
+.timeline-context button {
+    display: block;
+    width: 100%;
+    margin: 0;
+    text-align: left;
+    min-height: 34px;
+    padding: 7px 10px;
+    background: transparent;
+    border: 0;
+    font-size: 14px;
+}
+.timeline-context button:hover:not(:disabled),
+.timeline-context button:focus-visible {
+    background: #30333e;
+}
+#cacheItems .row {
+    justify-content: space-between;
+    border-bottom: 1px solid #30333e;
+    padding: 12px 0;
+}
+@media (max-width: 950px) {
+    #timelineDialog .timeline-workspace {
+        display: flex;
+        flex-direction: column;
+    }
+    #timelineDialog .timeline-left {
+        width: 100%;
+    }
+    #timelineDialog .timeline-preview {
+        position: static;
+        width: min(100%, 420px);
+        align-self: center;
+    }
+    #timelineDialog {
+        padding: 12px;
+    }
+    #timelineDialog .timeline-footer {
+        bottom: -12px;
+    }
+    #timelineDialog .form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 480px) {
+    #timelineDialog button {
+        font-size: 13px;
+        padding: 8px;
+    }
+    #timelineDialog .row {
+        flex-wrap: wrap;
+    }
+    #timelineDialog h2 {
+        font-size: 21px;
+    }
+}

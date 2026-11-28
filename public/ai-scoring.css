@@ -1,0 +1,100 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#scoringDialog.scoring-page {
+    width: 100%;
+    max-width: none;
+    overflow: auto;
+}
+#aiScoringOptions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+#aiScoringOptions[hidden] {
+    display: none;
+}
+.ai-model-controls,
+.ai-metrics {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.ai-device {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.ai-device select {
+    flex: 1;
+}
+.ai-results {
+    padding: 16px;
+    margin-top: 16px;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--control-radius);
+    background: var(--panel);
+    text-align: left;
+}
+.ai-results h3 {
+    margin: 0 0 8px;
+}
+.ai-results p {
+    margin: 8px 0;
+    overflow-wrap: anywhere;
+}
+.ai-results small {
+    color: var(--muted);
+}
+.ai-results progress {
+    width: 100%;
+}
+.ai-score {
+    font-size: 1.6em;
+    color: var(--pink);
+}
+#stageAiResults {
+    min-width: 0;
+    align-self: start;
+}
+#stageAiResults .ai-results {
+    margin-top: 0;
+}
+#stageResult .ai-results p {
+    font-size: clamp(14px, 1.3vw, 20px);
+}
+.ai-result-row + .ai-result-row {
+    border-top: 1px solid var(--surface-border);
+    padding-top: 12px;
+}
+.precision-report,
+#melodyAdvanced,
+.precision-settings {
+    padding: 12px;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--control-radius);
+    background: var(--panel);
+}
+.precision-report summary,
+#melodyAdvanced summary,
+.precision-settings summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.precision-phrase-list {
+    max-height: 220px;
+    overflow: auto;
+}
+#melodyAdvanced > label {
+    margin-top: 12px;
+}
+.ai-metrics {
+    margin: 8px 0;
+}
+@media (max-width: 600px) {
+    .ai-model-controls {
+        flex-direction: column;
+    }
+    .ai-device {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}

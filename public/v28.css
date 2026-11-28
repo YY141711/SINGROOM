@@ -1,0 +1,261 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Preserve touch targets; scroll stays available without rails. */
+* {
+    scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+    display: none;
+}
+html,
+body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+.user-cards {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 16px;
+    margin: 24px 0;
+}
+.user-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    width: 160px;
+    min-height: 175px;
+    border: 1px solid #30333e;
+    border-radius: 12px;
+    background: #191c25;
+    padding: 18px;
+    overflow-wrap: anywhere;
+}
+.user-card img {
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border-radius: 50%;
+}
+.user-card > span {
+    font-size: 50px;
+    color: #9399ab;
+}
+.user-card[aria-pressed='true'] {
+    border-color: #fb447d;
+    background: #422536;
+}
+.profile-songs {
+    display: grid;
+    gap: 12px;
+}
+.user-range {
+    font-size: 24px;
+    color: #ff82b3;
+}
+#usersPage,
+#userDetailPage {
+    padding: 24px;
+}
+body[data-view='users'] #browsePanel,
+body[data-view='userDetail'] #browsePanel {
+    width: 100%;
+    max-width: none;
+}
+.menu-back {
+    position: sticky;
+    top: 0;
+    z-index: 12;
+    display: block;
+    margin: 0 0 18px;
+    background: #191c25;
+    border-color: #30333e;
+}
+.cue-tools {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 8px 0;
+}
+.cue-tools button {
+    font-size: 12px;
+    padding: 8px;
+}
+.chorus-line .rolling-base {
+    color: #ffe079;
+}
+.chorus-line .rolling-sung {
+    display: none;
+}
+#roomLinks {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+#roomLinks label {
+    width: 100%;
+}
+#remoteLyricsText {
+    font-size: clamp(18px, 3vw, 28px);
+    line-height: 1.8;
+}
+#remoteLyricsText .current {
+    color: #ffe079;
+    border-left: 4px solid #fb447d;
+    padding-left: 12px;
+}
+#setupButtons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.touch-mode #touchNav {
+    grid-template-columns: repeat(8, minmax(0, 1fr)) 40px;
+    overflow: visible;
+}
+.touch-mode #touchNav button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.touch-mode #openTouch {
+    display: none;
+}
+dialog {
+    max-height: 92dvh;
+    box-sizing: border-box;
+}
+dialog::backdrop {
+    background: #000a;
+}
+.touch-mode #searchPanel[hidden] {
+    display: none !important;
+}
+.touch-mode .home-grid button {
+    min-height: 23dvh;
+}
+.touch-mode #touchHome {
+    padding: 3vh 4vw;
+}
+.touch-mode .home-grid {
+    margin-top: 3vh;
+}
+@media (max-width: 600px) {
+    .touch-mode header {
+        padding: 8px;
+        height: auto;
+        min-height: 50px;
+    }
+    .touch-mode header .logo {
+        font-size: 16px;
+    }
+    .touch-mode header button {
+        font-size: 12px;
+        padding: 8px;
+    }
+    .touch-mode #touchNav {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        padding: 6px;
+        gap: 4px;
+    }
+    .touch-mode #touchNav button {
+        font-size: 12px;
+        min-height: 44px;
+    }
+    .touch-mode #keyboard {
+        display: none !important;
+    }
+    .touch-mode #searchWorkspace {
+        grid-template-columns: 1fr;
+    }
+    .touch-mode #recommendations {
+        max-height: none;
+    }
+    .touch-mode #recommendationList {
+        grid-template-columns: 1fr;
+    }
+    .touch-mode #library {
+        grid-template-columns: 1fr;
+    }
+    .touch-mode #browsePanel,
+    .touch-mode #playerPanel {
+        padding: 12px;
+    }
+    .touch-mode .home-grid {
+        gap: 10px;
+    }
+    .touch-mode .home-grid span {
+        font-size: 32px;
+        margin-bottom: 12px;
+    }
+    .touch-mode .home-grid button {
+        font-size: 14px;
+        padding: 10px;
+        min-height: 140px;
+    }
+    .touch-mode #touchHome h1 {
+        font-size: 28px;
+    }
+    .touch-mode .controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .touch-mode .controls > .key {
+        grid-column: span 2;
+        gap: 12px;
+    }
+    .touch-mode .controls > button {
+        min-height: 75px;
+        font-size: 15px;
+    }
+    .user-card {
+        width: calc(50% - 8px);
+        min-height: 155px;
+        padding: 12px;
+    }
+    .user-card img {
+        width: 72px;
+        height: 72px;
+    }
+    .user-cards {
+        gap: 12px;
+    }
+    .touch-mode .queue-item {
+        font-size: 18px;
+        padding: 12px 0;
+    }
+    .touch-mode .queue-item button {
+        min-width: 40px;
+        font-size: 14px;
+    }
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+    dialog {
+        max-width: 96vw;
+        padding: 16px;
+    }
+    #actionConfirmText {
+        font-size: 18px;
+    }
+    .cue-row {
+        grid-template-columns: 20px 70px 70px 1fr;
+    }
+    .cue-row input[data-part='text'] {
+        grid-column: 2/-1;
+    }
+    .timeline-workspace {
+        grid-template-columns: 1fr;
+    }
+    #usersPage,
+    #userDetailPage {
+        padding: 12px;
+    }
+}
+
+#remoteLyricsText .remote-chorus {
+    color: #ffe079;
+}
+#remoteLyricsText rt {
+    font-size: 0.5em;
+}

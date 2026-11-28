@@ -1,0 +1,117 @@
+import { t as uiText } from './i18n.js';
+// SPDX-License-Identifier: GPL-3.0-only
+import { userMessage } from './user-errors.js';
+export const $ = (id) => document.getElementById(id);
+export async function api(url, options) {
+    try {
+        const r = await fetch(url, options);
+        const d = await r.json();
+        if (!r.ok) throw Error(d.error || uiText('shared.cd649c26eaa9'));
+        return d;
+    } catch (error) {
+        throw Error(userMessage(error));
+    }
+}
+function raiseToast() {
+    const el = $('toast');
+    if (typeof el.showPopover === 'function') {
+        if (el.matches(':popover-open')) el.hidePopover();
+        el.showPopover();
+    } else {
+        const dialogs = [...document.querySelectorAll('dialog[open]')];
+        (dialogs.at(-1) || document.fullscreenElement || document.body).append(el);
+    }
+}
+export function toast(message, relay = true) {
+    message = userMessage(message);
+    if (relay && new URLSearchParams(location.search).has('touch'))
+        channel.postMessage({ type: 'notice', message });
+    const el = $('toast');
+    el.textContent = message;
+    el.style.display = 'block';
+    raiseToast();
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => {
+        if (typeof el.hidePopover === 'function' && el.matches(':popover-open')) el.hidePopover();
+        el.style.display = 'none';
+    }, 6500);
+}
+new MutationObserver((records) => {
+    if (
+        $('toast').style.display === 'block' &&
+        records.some((r) => r.target.tagName === 'DIALOG' && r.target.open)
+    )
+        raiseToast();
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+const pairing = new URLSearchParams(location.hash.slice(1)).get('pair');
+if (pairing) {
+    await api('/api/pair', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: pairing }),
+    });
+    history.replaceState(null, '', location.pathname + location.search);
+}
+const client = crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now();
+const events = new EventSource('/api/events?client=' + client);
+export const channel = {
+    onmessage: null,
+    postMessage(data) {
+        api('/api/events', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ client, data }),
+        }).catch((e) => console.warn(e.message));
+    },
+};
+events.onmessage = (e) => {
+    try {
+        channel.onmessage?.({ data: JSON.parse(e.data) });
+    } catch (err) {
+        console.error(err);
+    }
+};
+let loadedVersion = null;
+events.onopen = async () => {
+    channel.postMessage({ type: 'hello' });
+    try {
+        const { version } = await api('/api/version');
+        if (loadedVersion && loadedVersion !== version) {
+            location.reload();
+            return;
+        }
+        loadedVersion = version;
+    } catch {}
+};
+// randomUUID is unavailable on plain HTTP LAN origins. IDs do not carry authentication.
+if (!crypto.randomUUID)
+    crypto.randomUUID = () =>
+        'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+            const r = crypto.getRandomValues(new Uint8Array(1))[0] & 15;
+            return (c === 'x' ? r : (r & 3) | 8).toString(16);
+        });
+
+export let db;
+try {
+    db = await api('/api/library');
+} catch (e) {
+    const message = document.createElement('p');
+    message.textContent = e.message + uiText('shared.7def62ba4765');
+    message.style.cssText = 'padding:40px;font-size:24px';
+    document.body.replaceChildren(message);
+    throw e;
+}
+export async function reload() {
+    db = await api('/api/library');
+    return db;
+}
+export async function change(action, values = {}) {
+    db = await api('/api/change', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...values }),
+    });
+    channel.postMessage({ type: 'refresh' });
+    window.dispatchEvent(new Event('librarychange'));
+    return db;
+}
