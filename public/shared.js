@@ -6,6 +6,8 @@ export async function api(url, options) {
     try {
         const r = await fetch(url, options);
         const d = await r.json();
+        if (r.status === 409 && d.error === 'STUDIO_SETTINGS_CHANGED')
+            throw Error(uiText('studio.changed'));
         if (!r.ok) throw Error(d.error || uiText('shared.cd649c26eaa9'));
         return d;
     } catch (error) {

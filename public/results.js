@@ -105,19 +105,6 @@ export function resultHTML(r, notes = [], key = 0) {
         );
     const pitches = notes.map((n) => n.midi + key).filter(Number.isFinite),
         songRange = reference;
-    const axes = resultAxes(r),
-        n = axes.length,
-        points = axes
-            .map(([, v], i) => point(i, Math.max(0, Math.min(100, v ?? 0)) * 0.86, n).join(','))
-            .join(' '),
-        levels = [0.25, 0.5, 0.75, 1]
-            .map(
-                (k) =>
-                    '<polygon points="' +
-                    axes.map((_, i) => point(i, 86 * k, n).join(',')).join(' ') +
-                    '"/>',
-            )
-            .join('');
     return (
         '<div class="score-radar"><div class="score-total"><span class="section-label">TOTAL SCORE</span><div><strong data-score="' +
         r.score.toFixed(2) +
@@ -125,58 +112,8 @@ export function resultHTML(r, notes = [], key = 0) {
         Math.round(r.coverage * 100) +
         '%</p>' +
         bonusHTML(r) +
-        '</div><svg class="radar" viewBox="0 0 370 290" role="img" aria-label="' +
-        esc(
-            axes
-                .map(
-                    ([a, v]) =>
-                        a + ' ' + (v == null ? uiText('results.39dbce7c3116') : Math.round(v)),
-                )
-                .join('、'),
-        ) +
-        '"><g transform="translate(185 137)"><g class="radar-grid">' +
-        levels +
-        axes
-            .map(
-                (_, i) =>
-                    '<line x1="0" y1="0" x2="' +
-                    point(i, 86, n)[0] +
-                    '" y2="' +
-                    point(i, 86, n)[1] +
-                    '"/>',
-            )
-            .join('') +
-        '</g>' +
-        (axes.every(([, value]) => Number.isFinite(value))
-            ? `<polygon class="radar-value" points="${points}"/>`
-            : axes
-                  .map(([, value], i) => {
-                      if (!Number.isFinite(value)) return '';
-                      const [x, y] = point(i, Math.max(0, Math.min(100, value)) * 0.86, n);
-                      return `<line x1="0" y1="0" x2="${x}" y2="${y}" stroke="#66d9cc" stroke-width="5"/><circle cx="${x}" cy="${y}" r="4" fill="#66d9cc"/>`;
-                  })
-                  .join('')) +
-        '</g>' +
-        axes
-            .map(([a, v], i) => {
-                const p = point(i, 120, n);
-                return (
-                    '<text x="' +
-                    (185 + p[0]) +
-                    '" y="' +
-                    (137 + p[1]) +
-                    '" text-anchor="middle">' +
-                    (i === 4 ? uiText('results.c502b232586c') : a) +
-                    '<tspan x="' +
-                    (185 + p[0]) +
-                    '" dy="17">' +
-                    (i === 4 ? uiText('results.fd6a141332b4') : '') +
-                    (v == null ? uiText('results.39dbce7c3116') : Math.round(v)) +
-                    '</tspan></text>'
-                );
-            })
-            .join('') +
-        '</svg></div><div class="result-advice"><p>' +
+        '</div>' + radarHTML(r) +
+        '</div><div class="result-advice"><p>' +
         esc(r.comment) +
         uiText('results.e570431efc10') +
         noteName(r.range[0]) +
@@ -225,4 +162,69 @@ export function animateResults(root) {
         if (p < 1 && root.isConnected) requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
+}
+
+export function radarHTML(r) {
+    const axes = resultAxes(r),
+        n = axes.length,
+        points = axes
+            .map(([, v], i) => point(i, Math.max(0, Math.min(100, v ?? 0)) * 0.86, n).join(','))
+            .join(' '),
+        levels = [0.25, 0.5, 0.75, 1]
+            .map(
+                (k) =>
+                    '<polygon points="' +
+                    axes.map((_, i) => point(i, 86 * k, n).join(',')).join(' ') +
+                    '"/>',
+            )
+            .join('');
+    return (
+        '<svg class="radar" viewBox="0 0 370 290" role="img" aria-label="' +
+        esc(
+            axes
+                .map(
+                    ([a, v]) =>
+                        a + ' ' + (v == null ? uiText('results.39dbce7c3116') : Math.round(v)),
+                )
+                .join('、'),
+        ) +
+        '"><g transform="translate(185 137)"><g class="radar-grid">' +
+        levels +
+        axes
+            .map(
+                (_, i) =>
+                    '<line x1="0" y1="0" x2="' +
+                    point(i, 86, n)[0] +
+                    '" y2="' +
+                    point(i, 86, n)[1] +
+                    '"/>',
+            )
+            .join('') +
+        '</g>' +
+        (axes.every(([, value]) => Number.isFinite(value))
+            ? `<polygon class="radar-value" points="${points}"/>`
+            : axes
+                  .map(([, value], i) => {
+                      if (!Number.isFinite(value)) return '';
+                      const [x, y] = point(i, Math.max(0, Math.min(100, value)) * 0.86, n);
+                      return `<line x1="0" y1="0" x2="${x}" y2="${y}" stroke="#66d9cc" stroke-width="5"/><circle cx="${x}" cy="${y}" r="4" fill="#66d9cc"/>`;
+                  })
+                  .join('')) +
+        '</g>' +
+        axes
+            .map(([a, v], i) => {
+                const p = point(i, 120, n);
+                const x = i === 4 ? 92 : 185 + p[0];
+                const y = 137 + p[1] - (i === 4 ? 8 : 0);
+                const anchor = i === 4 ? 'end' : 'middle';
+                const label = i === 4 ? uiText('results.c502b232586c') : a;
+                const second = i === 4
+                    ? `<tspan class="axis-wrap" x="${x}" dy="17">${esc(uiText('results.fd6a141332b4'))}</tspan>`
+                    : '';
+                const value = Number.isFinite(v) ? Math.round(v) : uiText('results.39dbce7c3116');
+                return `<text x="${x}" y="${y}" text-anchor="${anchor}">${esc(label)}${second}<tspan x="${x}" dy="18">${esc(value)}</tspan></text>`;
+            })
+            .join('') +
+        '</svg>'
+    );
 }

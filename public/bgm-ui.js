@@ -75,24 +75,33 @@ export function openBgmSettings() {
         render(kind);
     }
 }
-export async function saveBgmSettings() {
+const uploaded = new WeakMap();
+export function bgmValues(source = selected) {
     const result = {};
     for (const kind of ['standby', 'result']) {
-        const tracks = [...selected[kind]];
-        for (const file of pending[kind]) {
-            const { url } = await api('/api/upload?name=' + encodeURIComponent(file.name), {
-                method: 'POST',
-                body: file,
-            });
-            if (kind === 'result') tracks.length = 0;
-            tracks.push({ url, name: file.name, volume: 1 });
-        }
+        const tracks = source[kind];
         if (kind === 'standby') result.standbyBgms = tracks;
         result[kind + 'Bgm'] = tracks[0]?.url || '';
         result[kind + 'BgmName'] = tracks[0]?.name || '';
         result[kind + 'TrackVolume'] = tracks[0]?.volume ?? 1;
     }
-    return result;
+    return structuredClone(result);
+}
+export async function saveBgmSettings() {
+    const source = structuredClone(selected);
+    for (const kind of ['standby', 'result']) {
+        const tracks = source[kind];
+        for (const file of pending[kind]) {
+            const { url } = uploaded.get(file) || await api('/api/upload?name=' + encodeURIComponent(file.name), {
+                method: 'POST',
+                body: file,
+            });
+            uploaded.set(file, { url });
+            if (kind === 'result') tracks.length = 0;
+            tracks.push({ url, name: file.name, volume: 1 });
+        }
+    }
+    return bgmValues(source);
 }
 for (const kind of ['standby', 'result']) {
     $(kind + 'BgmFile').onchange = () => {

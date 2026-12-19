@@ -36,12 +36,12 @@
         <link rel="stylesheet" href="workspace-layout.css" />
         <link rel="stylesheet" href="ai-scoring.css" />
         <link rel="stylesheet" href="touch-workspace.css" />
-        <link rel="stylesheet" href="stage-workspace.css" />
         <link rel="stylesheet" href="production-workspace.css" />
         <link rel="stylesheet" href="room-shell.css" />
         <link rel="stylesheet" href="console.css" />
         <link rel="stylesheet" href="cut.css" />
         <link rel="stylesheet" href="studio.css" />
+        <link rel="stylesheet" href="stage-workspace.css" />
     </head>
     <body>
         <header>
@@ -273,16 +273,19 @@
                     <div id="ytVisualWrap"><div id="youtubeVisual"></div></div>
                     <div id="stageBlackout" hidden></div>
                     <div id="idle">
-                        <div class="orb">♪</div>
-                        <h1>SINGROOM</h1>
-                        <p>@@i18n:html.9d08ca4c833f@@</p>
+                        <h1>SING<span>ROOM</span></h1>
+                        <p>@@i18n:show.standby@@</p>
                     </div>
                     <div id="lineupCard" hidden>
-                        <p class="section-label">@@i18n:stage.next@@</p>
-                        <h2 id="lineupTitle"></h2>
-                        <p id="lineupArtist"></p>
-                        <h3>@@i18n:html.4964e9f263aa@@</h3>
-                        <ol id="lineupList"></ol>
+                        <section class="lineup-main">
+                            <p class="section-label">@@i18n:stage.next@@</p>
+                            <h2 id="lineupTitle"></h2>
+                            <p id="lineupArtist"></p>
+                        </section>
+                        <section class="lineup-rest">
+                            <h3>@@i18n:html.4964e9f263aa@@</h3>
+                            <ol id="lineupList"></ol>
+                        </section>
                     </div>
                     <button id="exitCinema" hidden>@@i18n:html.29d730cca5bb@@</button>
                     <div id="titleCard" hidden>
@@ -1687,119 +1690,134 @@
             <button id="saveVersion" class="primary">@@i18n:html.866b1f9bf828@@</button
             ><button data-close="versionDialog">@@i18n:html.8fc7f899161b@@</button>
         </dialog>
-        <dialog id="timelineSyncDialog" class="timeline-overlay">
-            <h2>@@i18n:html.8cbf3d4797e0@@</h2>
+        <dialog id="timelineSyncDialog" class="timeline-overlay" aria-labelledby="alignmentTitle">
+            <h2 id="alignmentTitle">@@i18n:html.8cbf3d4797e0@@</h2>
             <section id="timelineSyncPanel" class="alignment-panel" hidden>
-                <details open class="alignment-results">
-                    <summary>@@i18n:html.a1e418df0e76@@</summary>
-                    <div id="alignmentReview" class="alignment-review"></div>
-                </details>
-                <p class="muted">@@i18n:html.6edaee53ab15@@</p>
-                <div class="form-grid">
-                    <label
-                        >@@i18n:html.85ecee3f4209@@<select id="alignMethod">
-                            <option value="auto">@@i18n:html.0eca4c9da599@@</option>
-                            <option value="stable-ts">stable-ts</option>
-                            <option value="whisperx">@@i18n:html.f5dd302c85e2@@</option>
-                        </select></label
-                    ><label
-                        >@@i18n:html.94591749a325@@<select id="alignModel">
-                            <option value="base">@@i18n:html.17e09f7737a4@@</option>
-                            <option value="tiny">@@i18n:html.a53670ef5989@@</option>
-                            <option value="small">small</option>
-                            <option value="medium">medium</option>
-                        </select></label
-                    ><label
-                        >@@i18n:html.8f8319d067ea@@<select id="alignDevice">
-                            <option value="auto">Auto（GPU / CPU）</option>
-                            <option value="cuda">@@i18n:html.4bf88b045c14@@</option>
-                            <option value="cpu">CPU</option>
-                        </select></label
-                    ><label
-                        >@@i18n:html.024e6f5410d8@@<input
-                            id="alignThreshold"
-                            type="number"
-                            min="0"
-                            max="1"
-                            step="any"
-                            value="0.35"
-                    /></label>
+                <div class="alignment-columns">
+                    <div class="alignment-controls">
+                        <p class="muted">@@i18n:html.6edaee53ab15@@</p>
+                        <h3>@@i18n:html.b069421e47d0@@</h3>
+                        <label
+                            >@@i18n:html.5d082ff56a6d@@<select id="alignAudioChoice">
+                                <option value="source">@@i18n:html.491646d9a471@@</option>
+                                <option value="vocals">@@i18n:html.8b6b5040a901@@</option>
+                            </select></label
+                        >
+                        <p id="alignVocalStatus" class="muted"></p>
+                        <label
+                            >@@i18n:html.04e16d3a3c47@@<select id="analysisType">
+                                <option value="same">@@i18n:html.1b1a1d5cce1d@@</option>
+                                <option value="file">@@i18n:html.db67c8fb2710@@</option>
+                            </select></label
+                        ><label id="analysisFileLabel" hidden
+                            >@@i18n:html.cdb65bd6efcc@@<input
+                                id="alignmentAudio"
+                                type="file"
+                                accept="audio/*,video/*"
+                        /></label>
+                        <p id="analysisCurrent" class="muted"></p>
+                        <p class="muted">@@i18n:html.a8ef15a6b628@@</p>
+                        <div class="form-grid">
+                            <label
+                                >@@i18n:html.85ecee3f4209@@<select id="alignMethod">
+                                    <option value="auto">@@i18n:html.0eca4c9da599@@</option>
+                                    <option value="stable-ts">stable-ts</option>
+                                    <option value="whisperx">@@i18n:html.f5dd302c85e2@@</option>
+                                </select></label
+                            ><label
+                                >@@i18n:html.94591749a325@@<select id="alignModel">
+                                    <option value="base">@@i18n:html.17e09f7737a4@@</option>
+                                    <option value="tiny">@@i18n:html.a53670ef5989@@</option>
+                                    <option value="small">small</option>
+                                    <option value="medium">medium</option>
+                                </select></label
+                            ><label
+                                >@@i18n:html.8f8319d067ea@@<select id="alignDevice">
+                                    <option value="auto">Auto（GPU / CPU）</option>
+                                    <option value="cuda">@@i18n:html.4bf88b045c14@@</option>
+                                    <option value="cpu">CPU</option>
+                                </select></label
+                            ><label
+                                >@@i18n:html.024e6f5410d8@@<input
+                                    id="alignThreshold"
+                                    type="number"
+                                    min="0"
+                                    max="1"
+                                    step="any"
+                                    value="0.35"
+                            /></label>
+                        </div>
+                        <details class="alignment-options">
+                            <summary>@@i18n:alignDesk.advanced@@</summary>
+                            <button id="gpuStatus" type="button">@@i18n:html.42ef55c7eea9@@</button>
+                            <p id="gpuStatusText"></p>
+                            <label
+                                ><input id="alignSynthetic" type="checkbox" />@@i18n:html.eb44b35f56be@@</label
+                            ><button id="syntheticPreset" type="button">@@i18n:html.2389d27b1c35@@</button>
+                            <p class="muted">@@i18n:html.45cbc8b55f53@@</p>
+                            <label
+                                ><input id="alignUseAnchors" type="checkbox" />@@i18n:html.a5543323e9e0@@</label
+                            >
+                            <div class="form-grid">
+                                <label
+                                    >@@i18n:html.f807b47a7b70@@<input
+                                        id="alignDuty"
+                                        type="number"
+                                        min="10"
+                                        max="100"
+                                        step="5"
+                                        value="50" /></label
+                                ><label
+                                    >@@i18n:html.ae879176db49@@<input
+                                        id="alignMemory"
+                                        type="number"
+                                        min="10"
+                                        max="90"
+                                        step="5"
+                                        value="50"
+                                /></label>
+                            </div>
+                            <p class="muted">@@i18n:html.4e01976dfb77@@</p>
+                            <label><input id="alignForce" type="checkbox" />@@i18n:html.f752647d93f2@@</label>
+                        </details>
+                    </div>
+                    <section class="alignment-results" aria-labelledby="alignmentReviewTitle">
+                        <h3 id="alignmentReviewTitle">@@i18n:html.a1e418df0e76@@</h3>
+                        <label class="alignment-filter" for="alignmentOnlyReview">
+                            <input id="alignmentOnlyReview" type="checkbox" />
+                            @@i18n:alignDesk.onlyReview@@
+                        </label>
+                        <p id="alignmentReviewCount" class="muted"></p>
+                        <div id="alignmentReview" class="alignment-review"></div>
+                    </section>
                 </div>
-                <h3>@@i18n:html.b069421e47d0@@</h3>
-                <label
-                    >@@i18n:html.04e16d3a3c47@@<select id="analysisType">
-                        <option value="same">@@i18n:html.1b1a1d5cce1d@@</option>
-                        <option value="file">@@i18n:html.db67c8fb2710@@</option>
-                    </select></label
-                ><label id="analysisFileLabel" hidden
-                    >@@i18n:html.cdb65bd6efcc@@<input
-                        id="alignmentAudio"
-                        type="file"
-                        accept="audio/*,video/*"
-                /></label>
-                <p id="analysisCurrent" class="muted"></p>
-                <p class="muted">@@i18n:html.a8ef15a6b628@@</p>
-                <button id="gpuStatus" type="button">@@i18n:html.42ef55c7eea9@@</button>
-                <p id="gpuStatusText"></p>
-                <label
-                    ><input id="alignSynthetic" type="checkbox" />@@i18n:html.eb44b35f56be@@</label
-                ><button id="syntheticPreset" type="button">@@i18n:html.2389d27b1c35@@</button>
-                <p class="muted">@@i18n:html.45cbc8b55f53@@</p>
-                <label
-                    ><input id="alignUseAnchors" type="checkbox" />@@i18n:html.a5543323e9e0@@</label
-                ><label
-                    >@@i18n:html.5d082ff56a6d@@<select id="alignAudioChoice">
-                        <option value="source">@@i18n:html.491646d9a471@@</option>
-                        <option value="vocals">@@i18n:html.8b6b5040a901@@</option>
-                    </select></label
-                >
-                <p id="alignVocalStatus" class="muted"></p>
-                <div class="form-grid">
+                <div class="alignment-footer">
+                    <div class="row alignment-actions">
+                        <button id="autoAlign" type="button" class="primary">
+                            @@i18n:html.da6586a9674e@@</button
+                        ><button id="alignmentCancel" type="button" hidden>
+                            @@i18n:html.b9b56e976f81@@</button
+                        ><button id="alignmentExport" type="button">@@i18n:html.35b53e03381a@@</button>
+                    </div>
                     <label
-                        >@@i18n:html.f807b47a7b70@@<input
-                            id="alignDuty"
-                            type="number"
-                            min="10"
+                        >@@i18n:html.7445e3e23ba3@@<progress
+                            id="alignmentProgress"
                             max="100"
-                            step="5"
-                            value="50" /></label
+                            value="0"
+                        ></progress
+                        ><output id="alignmentTotalText">0%</output></label
                     ><label
-                        >@@i18n:html.ae879176db49@@<input
-                            id="alignMemory"
-                            type="number"
-                            min="10"
-                            max="90"
-                            step="5"
-                            value="50"
-                    /></label>
+                        >@@i18n:html.63f9685749a5@@<progress
+                            id="alignmentStepProgress"
+                            max="100"
+                            value="0"
+                        ></progress
+                        ><output id="alignmentStepText">@@i18n:html.2e4824ce9a4e@@</output></label
+                    >
+                    <p id="alignmentStatus" role="status" aria-live="polite">
+                        @@i18n:html.4b213444bb47@@
+                    </p>
                 </div>
-                <p class="muted">@@i18n:html.4e01976dfb77@@</p>
-                <label><input id="alignForce" type="checkbox" />@@i18n:html.f752647d93f2@@</label>
-                <div class="row">
-                    <button id="autoAlign" type="button" class="primary">
-                        @@i18n:html.da6586a9674e@@</button
-                    ><button id="alignmentCancel" type="button" hidden>
-                        @@i18n:html.b9b56e976f81@@</button
-                    ><button id="alignmentExport" type="button">@@i18n:html.35b53e03381a@@</button>
-                </div>
-                <label
-                    >@@i18n:html.7445e3e23ba3@@<progress
-                        id="alignmentProgress"
-                        max="100"
-                        value="0"
-                    ></progress
-                    ><output id="alignmentTotalText">0%</output></label
-                ><label
-                    >@@i18n:html.63f9685749a5@@<progress
-                        id="alignmentStepProgress"
-                        max="100"
-                        value="0"
-                    ></progress
-                    ><output id="alignmentStepText">@@i18n:html.2e4824ce9a4e@@</output></label
-                >
-                <p id="alignmentStatus" role="status" aria-live="polite">
-                    @@i18n:html.4b213444bb47@@
-                </p>
             </section>
         </dialog>
         <dialog id="timelineTapDialog" class="timeline-overlay">

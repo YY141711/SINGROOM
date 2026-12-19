@@ -34,3 +34,45 @@ test('A singer can request MIDI without enabling guide vocals', () => {
     assert.equal(initialMelodyVolume(song,{ guide:false }, {}, false),0);
     assert.equal(initialMelodyVolume(song,{ guide:false }, {melodyVolume:0}, true),0);
 });
+
+import { stageResults, takeResults } from './public/stage-view.js';
+
+test('Late AI results keep the source shown on TV and match microphones by ID', () => {
+    const done = mic => ({ mic, state: 'done', result: { valid: true, score: 80 + mic } });
+    const entry = {
+        results: [1, 2, 3, 4].map(mic => ({ mic })),
+        aiResults: [done(3), done(1), done(5), { ...done(2), state: 'pending' },
+            { ...done(4), result: { valid: false, score: 71 } }],
+    };
+    assert.deepEqual(takeResults(entry, 'normal'), entry.results);
+    assert.deepEqual(takeResults(entry, 'ai'), [done(1), done(3)]);
+    assert.deepEqual(takeResults(null, 'ai'), []);
+});
+
+test('Insufficient takes show an escaped reason without a numeric score', () => {
+    const html = stageResults({ title: '<song>', artist: 'A' }, 'normal', [
+        { mic: 2, result: { valid: false, score: 0, message: '<reason>' } },
+    ], 0);
+    assert.match(html, /&lt;song&gt;/);
+    assert.match(html, /&lt;reason&gt;/);
+    assert.doesNotMatch(html, /data-score/);
+});
+
+import { changedSettings, conflictingSettings, keepRemote } from './public/studio-changes.js';
+
+test('A studio draft only sends changed fields, including newly selected devices', () => {
+    const original = { volume: 0.7, micLatency: [10, 20], gate: 0.05 };
+    const patch = changedSettings(original, { ...structuredClone(original), gate: 0.02, output: 'B' });
+    assert.deepEqual(patch, { gate: 0.02, output: 'B' });
+    assert.deepEqual(conflictingSettings(original, { ...original, volume: 0.2, gate: 0.02 }, patch), []);
+    assert.deepEqual(conflictingSettings(original, { ...original, output: 'A' }, patch), ['output']);
+});
+
+test('Concurrent track replacement and gain change never mix two BGM sources', () => {
+    const base = { resultBgm: 'A', resultBgmName: 'one', resultTrackVolume: 1 };
+    const patch = changedSettings(base, { ...base, resultTrackVolume: 0.5, language: 'en' });
+    assert.equal(patch.resultBgm, 'A');
+    const conflicts = conflictingSettings(base, { ...base, resultBgm: 'B' }, patch);
+    assert.deepEqual(conflicts, ['resultBgm']);
+    assert.deepEqual(keepRemote(patch, conflicts), { language: 'en' });
+});

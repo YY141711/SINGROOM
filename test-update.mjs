@@ -498,3 +498,79 @@ test('Concurrent apply requests start one updater only', async () => {
         fs.rmSync(root, { recursive: true, force: true });
     }
 });
+
+test('Portables use the live library and retain the Python runtime beside it', async () => {
+    const root = temp();
+    try {
+        const pkg = await release(root);
+        for (const layout of ['UserData', 'app/UserData']) {
+            const legacy = path.join(root, 'old', layout.replace('/', '-'));
+            const data = path.join(legacy, layout);
+            const out = path.join(root, 'new', layout.replace('/', '-'));
+            const db = { songs: [], history: [{ id: 'live' }], settings: { autoMicLatency: true } };
+            write(legacy, 'app/data/library.json',
+                JSON.stringify({ songs: [], history: [{ id: 'stale' }], settings: {} }));
+            write(legacy, 'app/runtime/python/python.exe', 'Python environment');
+            write(data, 'data/library.json', JSON.stringify(db));
+            write(data, 'models/model.ckpt', 'trained data');
+
+            const report = await migrateLegacy(legacy, pkg, out);
+            assert.equal(report.sourceLibrary, layout + '/data/library.json');
+            assert.deepEqual(readLibrary(path.join(out, 'app/data/library.json')), db);
+            assert.equal(fs.readFileSync(path.join(out, 'app/models/model.ckpt'), 'utf8'), 'trained data');
+            assert.equal(fs.readFileSync(path.join(out, 'app/runtime/python/python.exe'), 'utf8'),
+                'Python environment');
+            assert.equal(fs.readFileSync(path.join(out, 'app/runtime/node.exe'), 'utf8'), 'node');
+
+            write(data, 'data/library.json', '{');
+            const invalid = out + '-invalid';
+            await assert.rejects(migrateLegacy(legacy, pkg, invalid), /現在のライブラリー/);
+            assert.equal(fs.existsSync(invalid), false);
+        }
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('Migration asks for a single installation when a backup holds two karaoke libraries', async () => {
+    const root = temp();
+    try {
+        const stage = path.join(root, 'old');
+        const library = JSON.stringify({ songs: [], history: [], settings: {} });
+        write(stage, 'first/UserData/data/library.json', library);
+        write(stage, 'second/app/data/library.json', library);
+        const pkg = await release(root);
+        const out = path.join(root, 'next');
+        await assert.rejects(migrateLegacy(stage, pkg, out), /複数のSINGROOM/);
+        assert.equal(fs.existsSync(out), false);
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('First startup can resume migration after copying media without overwriting it', () => {
+    const root = temp();
+    const originalEnv = process.env.SINGROOM_USER_DATA;
+    delete process.env.SINGROOM_USER_DATA;
+    try {
+        const app = path.join(root, 'app');
+        const lib = { songs: [], history: [{ id: 'retained' }], settings: { volume: 0.3 } };
+        write(app, 'media/song.wav', 'audio');
+        write(app, 'data/library.json', JSON.stringify(lib));
+        assert.throws(() => prepareUserData(app, {
+            onProgress: ({ directory }) => {
+                if (directory === 'data') throw Error('interrupted');
+            },
+        }), /interrupted/);
+        const pending = path.join(root, 'UserData');
+        assert.equal(fs.existsSync(path.join(pending, 'migration.json')), false);
+        assert.equal(fs.readFileSync(path.join(pending, 'media/song.wav'), 'utf8'), 'audio');
+        const data = prepareUserData(app);
+        assert.deepEqual(readLibrary(path.join(data, 'data/library.json')), lib);
+        assert.equal(fs.readFileSync(path.join(data, 'media/song.wav'), 'utf8'), 'audio');
+        assert.deepEqual(readLibrary(path.join(app, 'data/library.json')), lib);
+    } finally {
+        if (originalEnv !== undefined) process.env.SINGROOM_USER_DATA = originalEnv;
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});

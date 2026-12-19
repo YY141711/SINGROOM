@@ -1,15 +1,16 @@
 import { t as uiText } from './i18n.js';
-import { preserveUncertainAlignment } from './alignment-preserve.js';
+import { alignmentReadingHints, keepManualReadings, preserveUncertainAlignment } from './alignment-preserve.js';
 // SPDX-License-Identifier: GPL-3.0-only
 import { $, api, toast } from './shared.js';
 import { esc } from './model.js';
 import { hasTimes, shiftTiming, wordsRuby } from './alignment-model.js';
 let context,
     session = 0,
-    jobId = null,
+    active = null,
     revision = 0;
 const audioUploads = new WeakMap();
 export function resetAlignmentUI(ctx) {
+    if (active) requestCancellation(active);
     context = ctx;
     session++;
     revision = 0;
@@ -25,6 +26,7 @@ export function resetAlignmentUI(ctx) {
     $('alignUseAnchors').checked =
         ctx.cues().length > 0 &&
         ctx.cues().every((c) => hasTimes(c) && c.timing_source !== 'placeholder');
+    $('alignmentCancel').hidden = true;
     $('alignmentExport').disabled = !ctx.cues().length;
 }
 export function alignmentChanged() {
@@ -92,7 +94,7 @@ function payload(operation) {
     return {
         operation,
         synthetic: $('alignSynthetic').checked,
-        lines: ctx.cues().map((c) => shiftTiming(c, ctx.scale(), ctx.offset())),
+        lines: ctx.cues().map((c) => shiftTiming(alignmentReadingHints(c), ctx.scale(), ctx.offset())),
         method: $('alignMethod').value,
         model: $('alignModel').value,
         device: $('alignDevice').value,
@@ -104,12 +106,20 @@ function payload(operation) {
     };
 }
 export async function runAlignment(operation) {
-    if (jobId) return toast(uiText('alignment-ui.14598ce5f4fa'));
+    if (active) return toast(uiText('alignment-ui.14598ce5f4fa'));
     const current = session,
         version = revision,
         ctx = context;
     if (!ctx.cues().length) return toast(uiText('alignment-ui.7503415744f6'));
+    const run = { operation, id: null, stopping: false };
+    active = run;
+    $('alignmentStatus').textContent = uiText('alignDesk.preparing');
+    $('alignmentProgress').removeAttribute('value');
+    $('alignmentStepProgress').removeAttribute('value');
+    $('alignmentTotalText').textContent = '—';
+    $('alignmentStepText').textContent = '—';
     $('alignmentCancel').hidden = false;
+    $('alignmentCancel').disabled = false;
     $('autoAlign').disabled = true;
     $('generateRuby').disabled = true;
     try {
@@ -122,30 +132,32 @@ export async function runAlignment(operation) {
                 data.audio_variant = 'generated_vocals';
             } else data.source = await ctx.source();
         }
+        if (obsolete(run, current)) return;
         const job = await api('/api/alignment', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data),
         });
-        jobId = job.id;
+        run.id = job.id;
+        if (obsolete(run, current)) {
+            await cancelJob(run);
+            return;
+        }
         while (true) {
             const state = await api('/api/alignment/' + job.id);
-            if (session === current) {
-                $('alignmentProgress').value = state.percent;
-                $('alignmentTotalText').textContent = Math.round(state.percent || 0) + '%';
+            if (obsolete(run, current)) return;
+            $('alignmentProgress').value = state.percent;
+            $('alignmentTotalText').textContent = Math.round(state.percent || 0) + '%';
+            $('alignmentStepProgress').removeAttribute('value');
+            if (state.state === 'done' || Number.isFinite(state.step_percent))
                 $('alignmentStepProgress').value =
-                    state.state === 'done' ? 100 : (state.step_percent ?? 0);
-                $('alignmentStepProgress').removeAttribute('value');
-                if (state.state === 'done' || Number.isFinite(state.step_percent))
-                    $('alignmentStepProgress').value =
-                        state.state === 'done' ? 100 : state.step_percent;
-                $('alignmentStepText').textContent =
-                    (state.step || state.message || state.state) +
-                    (Number.isFinite(state.step_percent)
-                        ? ' ' + Math.round(state.step_percent) + '%'
-                        : uiText('alignment-ui.4548d1312faf'));
-                $('alignmentStatus').textContent = state.message || state.error || state.state;
-            }
+                    state.state === 'done' ? 100 : state.step_percent;
+            $('alignmentStepText').textContent =
+                (state.step || state.message || state.state) +
+                (Number.isFinite(state.step_percent)
+                    ? ' ' + Math.round(state.step_percent) + '%'
+                    : uiText('alignment-ui.4548d1312faf'));
+            $('alignmentStatus').textContent = state.message || state.error || state.state;
             if (state.state === 'error') throw Error(state.error);
             if (state.state === 'cancelled') throw Error(uiText('alignment-ui.0fe61be0ee00'));
             if (state.state === 'done') {
@@ -163,7 +175,7 @@ export async function runAlignment(operation) {
                         const same =
                             old.words?.length === c.words.length &&
                             old.words.every((w, j) => (w.surface ?? w.text) === c.words[j].surface);
-                        return {
+                        return keepManualReadings({
                             ...old,
                             text: c.text,
                             ruby: c.ruby,
@@ -178,14 +190,14 @@ export async function runAlignment(operation) {
                                       }
                                     : {}),
                             })),
-                        };
+                        }, old);
                     });
                 }
                 if (operation === 'align')
                     result.lines = preserveUncertainAlignment(ctx.cues(), result.lines);
                 ctx.apply(result, operation === 'align');
                 const unmatched = result.lines.filter(
-                    (c) => c.matched === false || c.status === 'partial',
+                    c => c.kind !== 'interlude' && (c.matched === false || c.status === 'partial'),
                 ).length;
                 $('alignmentStatus').textContent =
                     operation === 'tokenize'
@@ -201,10 +213,18 @@ export async function runAlignment(operation) {
             await new Promise((r) => setTimeout(r, 900));
         }
     } catch (e) {
-        if (session === current) $('alignmentStatus').textContent = e.message;
-        toast(e.message);
+        if (!obsolete(run, current)) {
+            $('alignmentStatus').textContent = e.message;
+            toast(e.message);
+        }
     } finally {
-        jobId = null;
+        if (run.cancellation) await run.cancellation;
+        if (run.stopping && current === session && !run.cancelFailed) {
+            $('alignmentStatus').textContent = uiText('alignment-ui.0fe61be0ee00');
+        } else if (run.cancelFailed && current === session) {
+            $('alignmentStatus').textContent = uiText('alignDesk.stopFailed');
+        }
+        active = null;
         $('alignmentCancel').hidden = true;
         $('autoAlign').disabled = false;
         $('generateRuby').disabled = false;
@@ -212,8 +232,32 @@ export async function runAlignment(operation) {
 }
 $('autoAlign').onclick = () => runAlignment('align');
 $('generateRuby').onclick = () => runAlignment('tokenize');
-$('alignmentCancel').onclick = async () => {
-    if (jobId) await api('/api/alignment/' + jobId + '/cancel', { method: 'POST' });
-};
+function obsolete(run, current) {
+    return run.stopping || session !== current;
+}
+async function cancelJob(run) {
+    if (!run.id) return;
+    const id = run.id;
+    run.id = null;
+    try {
+        await api('/api/alignment/' + id + '/cancel', { method: 'POST' });
+    } catch (error) {
+        run.cancelFailed = true;
+        toast(error.message, false);
+    }
+}
+function requestCancellation(run) {
+    if (run.stopping) return run.cancellation;
+    run.stopping = true;
+    $('alignmentCancel').disabled = true;
+    $('alignmentStatus').textContent = uiText('alignDesk.stopping');
+    run.cancellation = cancelJob(run);
+    return run.cancellation;
+}
+$('alignmentCancel').onclick = () => active && requestCancellation(active);
+$('timelineSyncDialog').addEventListener('close', () => {
+    if (!$('timelineSyncDialog').open && active?.operation === 'align')
+        requestCancellation(active);
+});
 $('alignmentExport').onclick = () => $('okmExport').click();
 $('songForm').addEventListener('input', alignmentChanged);

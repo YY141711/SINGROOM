@@ -1,6 +1,6 @@
 {
     "name": "singroom-portable",
-    "version": "3.12.0",
+    "version": "3.13.0",
     "type": "module",
     "scripts": {
         "start": "node server.mjs",

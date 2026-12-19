@@ -3,7 +3,7 @@ import { evaluate } from './public/engine.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { preserveUncertainAlignment } from './public/alignment-preserve.js';
+import { alignmentReadingHints, preserveUncertainAlignment } from './public/alignment-preserve.js';
 import { visibleCue } from './public/alignment-model.js';
 import { markDialogClean, registerDialogState, dialogChanged } from './public/dialog-dirty.js';
 import { PitchTracker } from './public/microphone.js';
@@ -146,4 +146,25 @@ test('Raw musical modulation remains detectable after score smoothing', () => {
     assert.ok(r.vibratos.length > 0);
     assert.ok(r.stability > 95);
     assert.deepEqual(r.songRange, [60, 60]);
+});
+
+test('Alignment adjusts measured time while retaining the composition and manual ruby', () => {
+    const manual = { text: '未来', start: 1, end: 2, lane: 2, spaceBefore: true,
+        spaceAfter: true, part: 'spade', readingManual: true,
+        ruby: [{ text: '未来', reading: 'あした' }] };
+    const interlude = { text: '', start: 2, end: 3, kind: 'interlude' };
+    assert.equal(alignmentReadingHints(manual).words[0].reading_source, 'manual');
+    assert.equal(alignmentReadingHints(manual).words[0].reading, 'あした');
+    const result = preserveUncertainAlignment([manual, interlude], [
+        { text: '未来', start: 1.1, end: 2.1, confidence: 0.9,
+            ruby: [{ text: '未来', reading: 'みらい' }] },
+        { text: '', start: 2.4, end: 3.4, matched: false },
+    ]);
+    assert.equal(result[0].start, 1.1);
+    assert.equal(result[0].spaceBefore, true);
+    assert.equal(result[0].spaceAfter, true);
+    assert.equal(result[0].lane, 2);
+    assert.equal(result[0].part, 'spade');
+    assert.deepEqual(result[0].ruby, manual.ruby);
+    assert.deepEqual(result[1], interlude);
 });

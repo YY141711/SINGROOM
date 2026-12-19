@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { readLibrary } from './data-store.mjs';
 
 export const USER_DIRS = [
     'UserData',
@@ -137,8 +138,8 @@ export async function extractZip(
     }
     return { files: count, bytes: expanded };
 }
-function findFile(base, name, depth = 0) {
-    if (depth > 3) return [];
+function findFile(base, name, depth = 0, maxDepth = 3) {
+    if (depth > maxDepth) return [];
     const found = [];
     for (const e of fs.readdirSync(base, { withFileTypes: true })) {
         if (e.isFile() && e.name === name) found.push(path.join(base, e.name));
@@ -146,7 +147,7 @@ function findFile(base, name, depth = 0) {
             e.isDirectory() &&
             !['node_modules', 'runtime', 'cache', 'models', 'media'].includes(e.name)
         )
-            found.push(...findFile(path.join(base, e.name), name, depth + 1));
+            found.push(...findFile(path.join(base, e.name), name, depth + 1, maxDepth));
     }
     return found;
 }
@@ -429,24 +430,52 @@ export function restoreRelease(install, backup, checksum) {
         } else if (fs.existsSync(dest)) fs.unlinkSync(dest);
     }
 }
+function locateLegacyLibrary(stage) {
+    const groups = new Map();
+    for (const file of findFile(stage, 'library.json', 0, 4)) {
+        if (path.basename(path.dirname(file)).toLowerCase() !== 'data') continue;
+        const rel = path.relative(stage, file).split(path.sep);
+        if (rel.some(part => part.startsWith('.singroom-'))) continue;
+
+        // Portable ZIPs can include the retained app/data next to the live UserData.
+        // Libraries belonging to separate installations are still ambiguous.
+        const dataRoot = path.dirname(path.dirname(file));
+        const userData = path.basename(dataRoot).toLowerCase() === 'userdata';
+        const programRoot = userData ? path.dirname(dataRoot) : dataRoot;
+        const app = path.basename(programRoot).toLowerCase() === 'app';
+        const install = app ? path.dirname(programRoot) : programRoot;
+        const rank = userData ? (app ? 2 : 3) : (app ? 1 : 0);
+        const group = groups.get(install) || [];
+        group.push({ file, dataRoot, programRoot, install, rank });
+        groups.set(install, group);
+    }
+    if (groups.size !== 1) {
+        throw Error(groups.size
+            ? '複数のSINGROOM環境が見つかりました。移行したい環境だけをZIPにまとめてください。'
+            : '旧SINGROOMフォルダをZIP化したファイルを指定してください（data/library.jsonが必要です）');
+    }
+    const [source] = [...groups.values()][0].sort((a, b) => b.rank - a.rank);
+    return source;
+}
+
 export async function migrateLegacy(
     legacyStage,
     release,
     destination,
     { onProgress = () => {} } = {},
 ) {
-    const candidates = findFile(legacyStage, 'library.json').filter(
-        (p) => path.basename(path.dirname(p)) === 'data',
-    );
-    if (candidates.length !== 1)
-        throw Error(
-            '旧SINGROOMフォルダをZIP化したファイルを指定してください（data/library.jsonが必要です）',
-        );
-    const dbFile = candidates[0],
-        oldRoot = path.dirname(path.dirname(dbFile)),
+    const { file: dbFile, dataRoot: oldRoot, programRoot, install } =
+        locateLegacyLibrary(legacyStage);
+    let db;
+    try {
         db = JSON.parse(fs.readFileSync(dbFile, 'utf8'));
+    } catch (error) {
+        throw Error('現在のライブラリーを読み込めません。元の環境でバックアップを確認してください。', {
+            cause: error,
+        });
+    }
     if (
-        !Array.isArray(db.songs) ||
+        !Array.isArray(db?.songs) ||
         !Array.isArray(db.history) ||
         !db.settings ||
         typeof db.settings !== 'object'
@@ -454,6 +483,8 @@ export async function migrateLegacy(
         throw Error('旧ライブラリーの形式が不正です');
     // 曲別保存ではライブラリーだけをコピーしても再生・編集できない。
     for (const song of db.songs) {
+        if (!song || typeof song !== 'object')
+            throw Error('旧ライブラリーに不正な曲データがあります');
         if (!song.localData) continue;
         const { version, revision } = song.localData;
         if (version !== 1 || !/^[\w-]{1,100}$/.test(song.id) || !/^[\w-]{1,100}$/.test(revision))
@@ -470,6 +501,14 @@ export async function migrateLegacy(
                 );
         }
     }
+    try {
+        readLibrary(dbFile);
+    } catch (error) {
+        throw Error('曲別データを読み込めません。元の環境の Songs フォルダを確認してください。', {
+            cause: error,
+        });
+    }
+
     await installRelease(release, destination);
     let copied = 0;
     async function copyTree(src, rel) {
@@ -487,8 +526,11 @@ export async function migrateLegacy(
     }
     for (const name of USER_DIRS)
         if (fs.existsSync(path.join(oldRoot, name))) await copyTree(path.join(oldRoot, name), name);
-    const runtime = path.join(oldRoot, 'runtime');
-    if (fs.existsSync(runtime))
+    const runtimes = [path.join(install, 'app/runtime'), path.join(programRoot, 'runtime'),
+        path.join(oldRoot, 'runtime')];
+    const runtime = runtimes.find(dir => fs.existsSync(path.join(dir, 'python/python.exe'))) ||
+        runtimes.find(dir => fs.existsSync(dir));
+    if (runtime)
         for (const name of fs.readdirSync(runtime))
             if (!['node.exe', 'license.txt', 'setup.lock'].includes(name.toLowerCase()))
                 await copyTree(path.join(runtime, name), 'runtime/' + name);
@@ -499,6 +541,7 @@ export async function migrateLegacy(
         users: db.users?.length || 1,
         history: db.history.length,
         copiedFiles: copied,
+        sourceLibrary: path.relative(legacyStage, dbFile).split(path.sep).join('/'),
         originalUntouched: true,
         warnings: [
             '移行元フォルダ外のファイルは含まれません。外部ファイルを参照する曲は移行後に確認してください。',

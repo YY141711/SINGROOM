@@ -49,16 +49,18 @@ function env(port) {
     delete result.SINGROOM_DATA_FILE;
     return result;
 }
-function launch(app, port) {
+function launch(app, port, data) {
+    const environment = env(port);
+    if (data) environment.SINGROOM_USER_DATA = data;
     return spawn(join(app, 'runtime', 'node.exe'), ['server.mjs'], {
         cwd: app,
-        env: env(port),
+        env: environment,
         windowsHide: true,
         stdio: ['ignore', 'ignore', 'inherit'],
     });
 }
-async function probe(app, port, edited = false) {
-    const server = launch(app, port);
+async function probe(app, port, edited = false, data) {
+    const server = launch(app, port, data);
     const stopped = once(server, 'exit');
     try {
         const url = 'http://127.0.0.1:' + port;
@@ -85,8 +87,11 @@ async function probe(app, port, edited = false) {
     }
 }
 
-export async function migrateFixture(root, temp, port, split, wave) {
-    const fresh = resolve(process.env.SINGROOM_TEST_RELEASE);
+export async function migrateFixture(root, temp, port, layout, wave) {
+    const split = layout !== 'inline';
+    const portable = layout === 'portable';
+    const fresh = resolve(process.env.SINGROOM_TEST_RELEASE ||
+        join(root, '..', 'SINGROOM-v' + json(join(root, 'package.json')).version + '.zip'));
     const old = split ? fresh : resolve(root, '../SINGROOM-v3.6.0.zip');
     const input = join(temp, '旧環境.zip');
     const source = join(temp, 'source');
@@ -124,8 +129,15 @@ export async function migrateFixture(root, temp, port, split, wave) {
             resultBgm: '/media/ending.wav',
         },
     };
-    fs.mkdirSync(join(source, 'data'), { recursive: true });
-    const file = join(source, 'data/library.json');
+    const active = portable ? join(source, 'UserData') : source;
+    fs.mkdirSync(join(active, 'data'), { recursive: true });
+    const file = join(active, 'data/library.json');
+    if (portable) {
+        fs.mkdirSync(join(source, 'app/data'), { recursive: true });
+        fs.writeFileSync(join(source, 'app/data/library.json'), JSON.stringify({
+            songs: [], users: [], history: [], settings: {},
+        }));
+    }
     if (split) writeLibrary(file, library);
     else fs.writeFileSync(file, JSON.stringify(library));
     const zip = new yazl.ZipFile();
@@ -135,7 +147,7 @@ export async function migrateFixture(root, temp, port, split, wave) {
             zip.addFile(join(source, rel), 'SINGROOM/' + rel.replaceAll('\\', '/'));
     }
     for (const name of ['fixture', 'bed', 'ending'])
-        zip.addBuffer(wave, 'SINGROOM/media/' + name + '.wav');
+        zip.addBuffer(wave, (portable ? 'SINGROOM/UserData/media/' : 'SINGROOM/media/') + name + '.wav');
     zip.end();
     await done;
     const before = await hashFile(input);
@@ -147,10 +159,13 @@ export async function migrateFixture(root, temp, port, split, wave) {
         { windowsHide: true, encoding: 'utf8', timeout: 180000 },
     );
     assert.equal(child.status, 0, child.stderr + child.stdout.slice(-500));
-    assert.equal(json(status).state, 'success');
+    const state = json(status);
+    assert.equal(state.state, 'success');
+    assert.equal(state.report.sourceLibrary,
+        (portable ? 'SINGROOM/UserData/' : 'SINGROOM/') + 'data/library.json');
     assert.equal(await hashFile(input), before);
     await probe(join(install, 'app'), port);
-    console.log('PASS ZIP migration and first server startup', split ? 'split' : 'inline');
+    console.log('PASS ZIP migration and first server startup', layout);
     let backup;
     const job = () => join(install, '.singroom-update', randomUUID(), 'backup');
     if (!split) {
@@ -184,22 +199,26 @@ export async function migrateFixture(root, temp, port, split, wave) {
         assert.equal(json(join(install, 'app/release.json')).version, release.manifest.version);
     }
     const app = join(install, 'app');
+    if (backup) {
+        await probe(app, port);
+        completeUpdate(install, backup);
+    }
+    assert.equal(recoverUpdate(install), 'clean');
+    // Replay the migrated data from the working tree without building a release.
+    const data = join(install, 'UserData');
     const verify = async () => {
-        const data = join(install, 'UserData');
         for (const name of ['fixture', 'bed', 'ending'])
             assert.ok(fs.readFileSync(join(data, 'media', name + '.wav')).equals(wave));
         check(readLibrary(join(data, 'data/library.json')), true);
-        await probe(app, port, true);
+        const copied = join(temp, '復元 試験');
+        fs.cpSync(data, copied, { recursive: true, errorOnExist: true, force: false });
+        await probe(root, port, true, copied);
         assert.equal(await hashFile(input), before);
         console.log('PASS edited library, three history entries, user, media and restart', install);
     };
     return {
-        start: () => launch(app, port),
-        ready: (library) => {
-            check(library);
-            if (backup) completeUpdate(install, backup);
-            assert.equal(recoverUpdate(install), 'clean');
-        },
+        start: () => launch(root, port, data),
+        ready: check,
         verify,
     };
 }

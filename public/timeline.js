@@ -1088,11 +1088,17 @@ $('timelineRubyPreview').onkeydown = (e) => {
 };
 $('timelineUndo').onclick = () => {
     const s = history.undo(snapshot());
-    if (s) restore(s);
+    if (s) {
+        restore(s);
+        alignmentChanged();
+    }
 };
 $('timelineRedo').onclick = () => {
     const s = history.redo(snapshot());
-    if (s) restore(s);
+    if (s) {
+        restore(s);
+        alignmentChanged();
+    }
 };
 function itemRect(x) {
     const n = (x.kind === 'cue' ? cues : notes)[x.index];
@@ -2515,9 +2521,18 @@ function resetTimelineAlignment() {
 }
 function refreshAnalysis() {
     const box = $('alignmentReview');
-    box.innerHTML = '';
+    box.replaceChildren();
+    const onlyReview = $('alignmentOnlyReview').checked;
+    let lineCount = 0;
+    let reviewCount = 0;
     for (const [i, c] of cues.entries()) {
         if (isRowReset(c)) continue;
+        const interlude = c.kind === 'interlude';
+        const needsReview = !interlude &&
+            (c.timing_preserved || c.matched === false || c.status === 'partial');
+        if (!interlude) lineCount++;
+        if (needsReview) reviewCount++;
+        if (onlyReview && !needsReview) continue;
         const row = document.createElement('section');
         row.className = 'alignment-review-row';
         const jump = document.createElement('button');
@@ -2531,12 +2546,11 @@ function refreshAnalysis() {
         };
         const score = document.createElement('strong');
         score.className =
-            c.matched === false || c.status === 'partial'
-                ? 'confidence-warning'
+            needsReview ? 'confidence-warning'
                 : Number.isFinite(c.confidence)
                   ? 'confidence-score'
                   : 'confidence-score confidence-unrated';
-        score.textContent =
+        score.textContent = interlude ? uiText('alignDesk.interlude') :
             (Number.isFinite(c.confidence)
                 ? Math.round(c.confidence * 100) + '%'
                 : uiText('timeline.6f92c10f995a')) +
@@ -2567,7 +2581,10 @@ function refreshAnalysis() {
         }
         box.append(row);
     }
+    $('alignmentReviewCount').textContent = uiText('alignDesk.count', [lineCount, reviewCount]);
+    if (!box.childElementCount) box.textContent = uiText('alignDesk.empty');
 }
+$('alignmentOnlyReview').onchange = refreshAnalysis;
 $('timelineSyncOpen').onclick = () => {
     $('timelineSyncPanel').hidden = false;
     refreshAnalysis();

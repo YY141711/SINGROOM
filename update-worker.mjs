@@ -69,7 +69,11 @@ export async function runUpdate(
                 const r = await fetch('http://127.0.0.1:' + config.port + '/api/version', {
                     signal: AbortSignal.timeout(1500),
                 });
-                if (r.ok && (!expected || (await r.json()).version === expected)) return;
+                if (r.ok && child.exitCode === null) {
+                    const status = await r.json();
+                    if ((!status.processId || status.processId === child.pid) &&
+                        (!expected || status.version === expected)) return;
+                }
             } catch {}
             if (child.exitCode !== null) break;
             await sleep(500);

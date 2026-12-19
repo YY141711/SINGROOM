@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { isDeepStrictEqual } from 'node:util';
 import { renderStaticHtml } from './public/i18n-html.js';
 import { scoringPolicy } from './public/scoring-policy.js';
 import { validLeakProfile } from './public/accompaniment-leak.js';
@@ -174,7 +175,10 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, { ok: true });
         }
         if (u.pathname === '/api/version' && req.method === 'GET')
-            return send(res, 200, { version: appVersion });
+            return send(res, 200, {
+                version: appVersion,
+                ...(localRequest(req) ? { processId: process.pid } : {}),
+            });
         if (updateBusy() && req.method !== 'GET')
             return send(res, 409, {
                 error: 'アップデートの処理中です。完了まで操作をお待ちください',
@@ -333,6 +337,13 @@ const server = http.createServer(async (req, res) => {
                 for (const key of ['standbyBgm', 'resultBgm'])
                     if (d.settings[key] !== undefined) check(d.settings[key]);
                 for (const t of d.settings.standbyBgms || []) check(t.url);
+                // No await between reading the library, checking the draft and committing it.
+                if (d.expectedSettings && Object.keys(d.settings).some(key =>
+                    !isDeepStrictEqual(lib.settings[key], d.expectedSettings[key]) &&
+                    !isDeepStrictEqual(lib.settings[key], d.settings[key])
+                )) {
+                    return send(res, 409, { error: 'STUDIO_SETTINGS_CHANGED' });
+                }
                 lib.settings = { ...lib.settings, ...d.settings };
             } else if (d.action === 'leakProfile') {
                 if (
@@ -417,6 +428,8 @@ const server = http.createServer(async (req, res) => {
         if (u.pathname === '/api/library') {
             if (req.method === 'GET') {
                 const lib = readLibrary(db);
+                if (u.searchParams.get('fields') === 'settings')
+                    return send(res, 200, { settings: lib.settings });
                 lib.users = normalizeUsers(lib.users);
                 return send(res, 200, lib);
             }

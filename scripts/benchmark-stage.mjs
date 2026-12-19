@@ -51,13 +51,14 @@ const migrationMode = process.argv.find((a) => a.startsWith('--migration='));
 const replay = Boolean(migrationMode) || process.argv.includes('--editor-replay');
 let migration;
 if (migrationMode) {
-    assert.ok(['--migration=split', '--migration=inline'].includes(migrationMode));
+    const layout = migrationMode.split('=')[1];
+    assert.ok(['split', 'inline', 'portable'].includes(layout));
     const { migrateFixture } = await import('./migration-fixture.mjs');
     migration = await migrateFixture(
         dir,
         temp,
         port,
-        migrationMode === '--migration=split',
+        layout,
         testWave(6),
     );
 }
@@ -265,6 +266,57 @@ async function verifyPhoneSearch(page) {
     }
 }
 
+async function verifyScreens(page, song) {
+    const errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    page.setDefaultTimeout(7000);
+    await page.goto(base);
+    await page.waitForSelector('#idle');
+    const stage = page.locator('#stage');
+    const shot = async name => {
+        if (process.env.SINGROOM_SCREEN_DIR)
+            await stage.screenshot({path:join(process.env.SINGROOM_SCREEN_DIR,'screen-'+name+'.png')});
+    };
+    await shot('idle');
+    await page.evaluate(async()=>{
+        const { stageResults,stageLoading }=await import('/stage-view.js');
+        const { animateResults }=await import('/results.js');
+        document.querySelector('#idle').hidden=true;
+        const board=document.querySelector('#stageResult');
+        board.hidden=false;
+        const data={title:'夜の街を抜けて空を見上げる',artist:'テスト歌手',notes:[{midi:52},{midi:74}]};
+        window.testBoard=count=>{
+            const entries=Array.from({length:count},(_,i)=>({mic:i+1,result:{
+                valid:true,score:87.42+i,range:[48,73],accuracy:95,expression:72,stability:89,
+                rhythm:82,longTone:i===2?null:76,scoops:3,turns:5,falls:4,vibratos:[],
+                comment:'サビのリズムが安定しています。語尾を少し長く伸ばしてみましょう。',
+                aiBonus:{base:86.42+i,applied:1},
+            }}));
+            board.innerHTML=count ? stageResults(data,'AI採点',entries,0) : stageLoading(data,4);
+            if(count) animateResults(board);
+        };
+    });
+    await page.emulateMedia({reducedMotion:'reduce'});
+    for(const [width,height] of [[1280,800],[960,540],[1920,1080]]) {
+        await page.setViewportSize({width,height});
+        for(const count of [0,1,2,4]) {
+            await page.evaluate(n=>window.testBoard(n),count);
+            if (width===1280) await shot(String(count));
+            const report=await page.evaluate(()=>{
+                const root=document.querySelector('#stageResult');
+                const box=root.getBoundingClientRect();
+                return [...root.querySelectorAll('.show-card,.show-total,.show-footer,.show-range,.show-tip,.show-skills,.ai-wait,.radar')].filter(el=>{
+                    const r=el.getBoundingClientRect();
+                    return r.bottom>box.bottom+1||r.left<box.left-1||r.right>box.right+1||r.top<box.top-1;
+                }).map(el=>el.getAttribute('class'));
+            });
+            assert.deepEqual(report,[],JSON.stringify({width,count,report}));
+            assert.equal(await stage.locator('[data-score]').count(),count);
+        }
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Stage layout checks passed');
+}
 async function verifyRoomTools(page, song) {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -348,13 +400,50 @@ async function verifyRoomTools(page, song) {
     const initial=await page.isChecked('#noiseSuppression');
     await page.click('#noiseSuppression');
     // A change on the playback PC must survive an unrelated controller save.
-    await post('/api/change',{action:'settings',settings:{output:'external-output',mics:['external-input','off','off','off']}});
+    await post('/api/change',{action:'settings',settings:{output:'external-output',mics:['external-input','off','off','off'],volume:0.37,lyricSize:4.7}});
     await page.click('#saveSettings');
     await page.waitForSelector('#roomBar [data-do=users]');
     const stored=(await readRoom()).settings;
+    assert.equal(stored.volume,0.37);
+    assert.equal(stored.lyricSize,4.7);
     assert.equal(stored.output,'external-output');
     assert.equal(stored.mics[0],'external-input');
     assert.equal((await readRoom()).settings.noiseSuppression,!initial);
+    await open('more');
+    await page.click('a[href*="touch=studio"]');
+    await page.waitForSelector('#saveSettings');
+    await page.evaluate(() => {
+        document.querySelector('#volume').value = '0.9';
+        document.querySelector('#resultSeconds').value = '45';
+    });
+    await post('/api/change',{action:'settings',settings:{volume:0.22}});
+    await page.click('#saveSettings');
+    await page.click('[data-choice=cancel]');
+    assert.equal(await page.inputValue('#volume'),'0.9');
+    assert.equal((await readRoom()).settings.volume,0.22);
+    await page.click('#saveSettings');
+    await page.click('[data-choice=remote]');
+    await page.waitForSelector('#roomBar [data-do=users]');
+    const merged = (await readRoom()).settings;
+    assert.equal(merged.volume,0.22);
+    assert.equal(merged.resultSeconds,45);
+    const stale = await post('/api/change', {
+        action: 'settings', settings: { volume: 0.8, resultSeconds: 90 },
+        expectedSettings: { volume: 0.37, resultSeconds: 45 },
+    });
+    assert.equal(stale.status, 409);
+    assert.equal((await readRoom()).settings.resultSeconds, 45);
+    await open('more');
+    await page.click('a[href*="touch=studio"]');
+    await page.waitForSelector('#settingsDialog[open]');
+    await page.evaluate(() => {
+        document.querySelector('#volume').value = '0.77';
+    });
+    await post('/api/change', { action: 'settings', settings: { volume: 0.14 } });
+    await page.click('#saveSettings');
+    await page.click('[data-choice=mine]');
+    await page.waitForSelector('#roomBar [data-do=users]');
+    assert.equal((await readRoom()).settings.volume, 0.77);
     await open('users');
     await page.getByText('Test singer',{exact:true}).click();
     await page.click('[data-do=personEdit]');
@@ -626,6 +715,68 @@ async function verifyLongEditor(page, song) {
     console.log('Six note selections (ms)', timings);
     assert.deepEqual(errors, []);
 }
+async function verifyAlignmentWorkspace(page) {
+    let releaseStart;
+    let cancelled = false;
+    const pendingId = 'fixture-cancel';
+    const doneId = 'fixture-done';
+    const endpoint = base + '/api/alignment';
+    await page.route(endpoint, async route => {
+        const data = route.request().postDataJSON();
+        if (!releaseStart && !cancelled) {
+            await new Promise(resolve => { releaseStart = resolve; });
+            await route.fulfill({ json: { id: pendingId } });
+            return;
+        }
+        assert.equal(data.operation, 'align');
+        await route.fulfill({ json: { id: doneId } });
+    });
+    await page.route(endpoint + '/' + pendingId + '/cancel', async route => {
+        cancelled = true;
+        await route.fulfill({ json: { ok: true } });
+    });
+    await page.route(endpoint + '/' + doneId, route => route.fulfill({ json: {
+        state: 'done', percent: 100,
+        result: { metadata: { cache_hit: false }, lines: [
+            { text: 'Revised', start: 1.2, end: 2.8, matched: true, confidence: 0.91 },
+            { text: 'Second', start: 4, end: 5, matched: false, confidence: 0.2 },
+        ] },
+    } }));
+    const open = async () => {
+        await page.locator('.cut-tabs button').nth(1).click();
+        await page.click('#timelineSyncOpen');
+    };
+    await open();
+    const viewport = page.viewportSize();
+    for (const [width,height] of [[1280,800], [960,540], [375,660]]) {
+        await page.setViewportSize({width,height});
+        const layout = await page.locator('#timelineSyncDialog').evaluate(dialog => {
+            const rect = dialog.getBoundingClientRect();
+            const footer = dialog.querySelector('.alignment-footer').getBoundingClientRect();
+            return { fits: rect.right <= innerWidth && footer.bottom <= innerHeight,
+                overflow: dialog.scrollWidth - dialog.clientWidth };
+        });
+        assert.ok(layout.fits && layout.overflow <= 2, JSON.stringify({ width, ...layout }));
+    }
+    if (viewport) await page.setViewportSize(viewport);
+    await page.click('#autoAlign');
+    await wait(async () => Boolean(releaseStart), 'alignment request pending');
+    await page.click('#timelineSyncDialog .menu-back');
+    await page.waitForSelector('#timelineSyncDialog', { state: 'hidden' });
+    releaseStart();
+    await wait(async () => cancelled, 'late job cancellation');
+    await open();
+    await page.click('#autoAlign');
+    await page.waitForFunction(() => document.querySelectorAll('#alignmentReview .confidence-warning').length === 1);
+    await page.check('#alignmentOnlyReview');
+    assert.equal(await page.locator('#alignmentReview .alignment-review-row').count(), 1);
+    assert.match(await page.innerText('#alignmentReviewCount'), /2行中 1行/);
+    await page.click('#alignmentReview button');
+    assert.equal(Number(await page.inputValue('#timelineStart')), 3);
+    await page.click('#timelineUndo');
+    await page.click('#timelineRedo');
+    console.log('PASS alignment review, delayed cancellation, undo and redo');
+}
 async function verifyEditor(page, song, replay) {
     page.setDefaultTimeout(10000);
     await page.goto(base + '/?touch=classic');
@@ -767,6 +918,7 @@ async function verifyEditor(page, song, replay) {
         await page.locator('#timelineNoteSvg [data-kind="note"][data-index="0"]').click();
         await page.keyboard.press('ArrowUp');
     }
+    if (process.argv.includes('--alignment-ui')) await verifyAlignmentWorkspace(page);
     await page.click('#timelineApply');
     if (!replay) await title.fill('Edited fixture');
     await page.click('#addDialog button[type=submit]');
@@ -783,6 +935,10 @@ async function verifyEditor(page, song, replay) {
         assert.equal(saved.cues[0].text, 'Revised');
         assert.equal(saved.cues[1].part, 'spade');
         assert.equal(saved.cues[1].text, 'Second');
+        if (process.argv.includes('--alignment-ui')) {
+            assert.equal(saved.cues[0].start, 1.2);
+            assert.equal(saved.cues[1].start, 3);
+        }
         assert.equal(saved.scoreSource.trackIndex, 1);
     }
     await page.reload();
@@ -908,6 +1064,10 @@ stage: try {
     page.on('pageerror', (e) => console.error(e));
     if (process.argv.includes('--standby')) {
         await verifyStandby(page, song);
+        break stage;
+    }
+    if (process.argv.includes('--screens')) {
+        await verifyScreens(page,song);
         break stage;
     }
     if (process.argv.includes('--room-tools')) {
@@ -1107,12 +1267,15 @@ stage: try {
         await touch.waitForSelector('#songSearchMode');
         assert.ok(!new URL(touch.url()).hash, 'Pairing token should be cleared');
         assert.equal((await touch.request.get(library)).status(), 200);
+        const version = await touch.request.get(new URL(link.url).origin + '/api/version');
+        assert.ok(version.ok());
+        assert.equal((await version.json()).processId, undefined);
         await touch.reload();
     } else await touch.goto(base + '/?touch=1');
     await touch.locator('#songSearchMode').click();
     await touch.locator('#search').fill(replay ? 'Edited fixture' : 'Microphone');
     await touch.locator('#search').press('Enter');
-    await touch.getByText(song.title, { exact: true }).filter({ visible: true }).first().click();
+    await touch.locator('#rows').getByText(song.title, { exact: true }).click();
     await touch.locator('[data-do=reserve][data-value=regular]').click();
     await touch.locator('[data-do=apply]').click();
     if (stageCheck) {
@@ -1185,7 +1348,7 @@ stage: try {
     if (process.argv.includes('--block-audio')) {
         await page.waitForSelector('#playbackPermission[open]', { timeout: 10000 });
         await touch.waitForFunction(() =>
-            document.querySelector('#playState').textContent.includes('主画面'),
+            document.querySelector('#toast').textContent.includes('主画面'),
         );
         await page.click('#playbackPermission button');
         await page.waitForSelector('#playbackPermission', { state: 'detached' });
@@ -1239,6 +1402,32 @@ stage: try {
         .locator('#stageResult [data-score]')
         .evaluateAll((nodes) => nodes.map((node) => Number(node.dataset.score)));
     assert.ok(scores.length && scores.every(Number.isFinite));
+    if (process.argv.includes('--results-ui')) {
+        await touch.click('[data-do=hold]',{timeout:6500});
+        await page.waitForFunction(()=>document.querySelector('#resultHoldHint')?.textContent.includes('停止中'));
+        await touch.click('[data-do=take]');
+        await touch.waitForSelector('#takeBody');
+        for (const [i,score] of scores.entries()) {
+            await touch.click('[data-do=takeMic][data-value="'+i+'"]');
+            assert.ok((await touch.innerText('#takeBody strong')).includes(score.toFixed(2)));
+        }
+        await page.bringToFront();
+        await page.waitForFunction(() => {
+            const totals = [...document.querySelectorAll('#stageResult [data-score]')];
+            return totals.length && totals.every(el => el.textContent === Number(el.dataset.score).toFixed(2));
+        });
+        if (process.env.SINGROOM_SCREEN_DIR) {
+            await touch.screenshot({path:join(process.env.SINGROOM_SCREEN_DIR,'screen-details.png')});
+            await page.locator('#stage').screenshot({path:join(process.env.SINGROOM_SCREEN_DIR,'screen-mics.png')});
+        }
+        await touch.click('[data-do=cancel]');
+        await touch.click('[data-do=hold]');
+        await page.waitForFunction(()=>!document.querySelector('#resultHoldHint')?.textContent.includes('停止中'));
+        await touch.reload();
+        await touch.locator('[data-do=history]').click();
+        await touch.locator('#rows').getByText(song.title, { exact: true }).waitFor();
+        console.log('PASS result details, hold, resume and history after reload');
+    }
     if (process.argv.includes('--ai') && !skip) {
         const breakdown = await page.locator('#stageResult .ai-breakdown').allTextContents();
         assert.equal(breakdown.length, scores.length);

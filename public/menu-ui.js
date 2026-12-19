@@ -54,7 +54,12 @@ for (const d of document.querySelectorAll('dialog')) {
     back.className = 'menu-back';
     back.textContent = uiText('menu-ui.710f93df3100');
     back.onclick = () => requestClose(d);
-    d.prepend(back);
+    if (d.id === 'timelineSyncDialog') {
+        const header = document.createElement('div');
+        header.className = 'alignment-heading';
+        header.append(back, $('alignmentTitle'));
+        d.prepend(header);
+    } else d.prepend(back);
     d.addEventListener('click', (e) => {
         if (e.target !== d) return;
         const r = d.getBoundingClientRect();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { mountRoomPages } from './desk-room.js';
-import { $, db, channel, reload, toast } from './shared.js';
+import { takeResults, takeDetail } from './stage-view.js';
+import { $, api, db, channel, reload, toast } from './shared.js';
 import { language, t } from './i18n.js';
 import { versionsFor } from './song-info-model.js';
 import { esc, normalize, effectiveCues, vocalBounds, rubyHTML } from './model.js';
@@ -313,6 +314,38 @@ function remote() {
         <div class="tabs">${button('output',t('desk.speakers'),'speakers')}${button('output',t('desk.headphones'),'headphones')}</div>
         </section></section>`;
 }
+let detailTicket=0;
+function drawTake(entry, source, index=0) {
+    const results=takeResults(entry,source);
+    const item=results[index];
+    if (!item) return toast(t('show.missing'),false);
+    const tabs=results.map((row,i)=>button('takeMic','MIC '+Number(row.mic),i,i===index?'active':'')).join('');
+    if (modal.open) modal.close();
+    dialog(esc(entry.song),'<div class="tabs">'+tabs+'</div>'+
+        '<div id="takeBody">'+takeDetail(item.result)+'</div>');
+    modal.querySelectorAll('[data-do=takeMic]').forEach(b=>{
+        b.onclick=()=>{
+            for(const choice of b.parentElement.children) choice.classList.toggle('active',choice===b);
+            $('takeBody').innerHTML=takeDetail(results[Number(b.dataset.value)].result);
+            $('takeBody').scrollTop=0;
+        };
+    });
+}
+async function loadTake() {
+    const {resultHistoryId:id,resultSource:source}=room;
+    if (!id) return;
+    const ticket=++detailTicket;
+    try {
+        let entry=db.history.find(h=>h.id===id);
+        if (!takeResults(entry,source).length ||
+            (source==='ai' && takeResults(entry,source).length!==entry.results.length)) {
+            const latest=await api('/api/library');
+            entry=latest.history.find(h=>h.id===id);
+        }
+        if (ticket!==detailTicket || room.resultHistoryId!==id || modal.open) return;
+        drawTake(entry,source);
+    } catch (err) {toast(err.message,false);}
+}
 let sliding=false;
 page.addEventListener('input', e=>{
     if (e.target.id==='position') sliding=true;
@@ -326,6 +359,9 @@ page.addEventListener('change', e=>{
 page.addEventListener('pointercancel',()=>sliding=false);
 function sync() {
     const now=song(room.songId);
+    const results=room.phase==='results' && Boolean(room.resultHistoryId);
+    $('session').classList.toggle('show-tools',results);
+    text('holdText',room.resultPaused?t('show.resume'):t('show.hold'));
     text('current',now?.title||t('desk.idle'));
     text('clock',duration(room.time));
     text('next',song(room.queue[0]?.songId)?.title||t('desk.no.reservations'));
@@ -425,6 +461,8 @@ document.addEventListener('click',e=>{
         }
         case 'preview':return preview(v);
         case 'fineTune':return fineTune();
+        case 'take':return loadTake();
+        case 'hold':if (room.phase==='results') send('pause');return;
         case 'adjust':
             if (room.phase==='playing' && $('offsets')?.dataset.song===room.songId) send(v);
             return;
@@ -454,10 +492,12 @@ $('roomBar').innerHTML='<strong>SING<span>ROOM</span></strong>'+button('home',t(
     button('queue',t('desk.queue'))+button('remote',t('desk.remote'))+button('scoring',t('desk.scoring'))+
     button('users',t('desk.users'))+button('more',t('desk.manage'));
 $('session').innerHTML=button('remote','<small>'+t('desk.now')+'</small><b id="current"></b><time id="clock"></time>')+
-    button('queue','<small>'+t('desk.next')+'</small><b id="next"></b>');
+    button('queue','<small>'+t('desk.next')+'</small><b id="next"></b>')+
+    button('take',t('show.details'))+button('hold','<span id="holdText"></span>');
 const roomPages=mountRoomPages({page,button,rows,go,back,render,dialog,current:()=>screen});
 channel.onmessage=async ({data:d})=>{
     if (d.type==='state') {
+        if (d.state.waitingForAudio && !room.waitingForAudio) toast(t('playback.waiting'),false);
         room=d.state;
         sync();
     } else if (d.type==='refresh') {

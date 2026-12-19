@@ -18,7 +18,8 @@ import { GuideAudio } from './guide-audio.js';
 import { guideAvailability, initialMelodyVolume } from './guide-model.js';
 import { renderRolling } from './rolling-lyrics.js';
 import { openMicrophone, analyzeMicrophone, captureSongTime, noteAt } from './microphone.js';
-import { resultHTML, animateResults } from './results.js';
+import { stageResults, stageLoading } from './stage-view.js';
+import { animateResults } from './results.js';
 import { AiRecording } from './ai-recording.js';
 import { scorableReference } from './scoring-policy.js';
 import { beginAiAnalysis } from './ai-scoring-ui.js';
@@ -105,6 +106,8 @@ export class Player {
             scoring: db.settings.scoring !== false,
             userId: this.userId,
             resultPaused: Boolean(this.resultPaused),
+            resultHistoryId: this.phase === 'results' ? this.resultHistoryId : null,
+            resultSource: this.phase === 'results' ? this.resultSource : null,
             offsets: {
                 lyric: this.song?.lyricOffset || 0,
                 video: this.song?.visual?.offset || 0,
@@ -891,14 +894,14 @@ export class Player {
         }
         if (showResults) {
             let displayed = results;
+            this.resultSource = 'normal';
+            this.resultHistoryId = historyId;
             let mode = '';
             if (this.aiEnabled && natural) {
                 const active = new Set(results.map((r) => r.mic));
                 const stage = $('stageResult');
                 stage.hidden = false;
-                stage.innerHTML = `<div class="ai-wait" role="status"><h2>${esc(s.title)}</h2>
-                    <p>${uiText('ai.wait')}</p><progress max="${active.size}"></progress>
-                    <div class="ai-count"></div><button type="button">${uiText('ai.skip')}</button></div>`;
+                stage.innerHTML = stageLoading(s,active.size);
                 this.publish();
                 const skip = new Promise((resolve) => {
                     stage.querySelector('button').onclick = () => resolve(false);
@@ -942,6 +945,7 @@ export class Player {
                 );
                 if (finished && available.size === results.length) {
                     displayed = results.map(({ mic }) => ({ mic, result: available.get(mic) }));
+                    this.resultSource = 'ai';
                     mode = uiText('ai.final');
                 } else {
                     mode = uiText(finished ? 'ai.fallback' : 'ai.deferred');
@@ -949,28 +953,9 @@ export class Player {
             }
             this.phase = 'results';
             $('stageResult').hidden = false;
-            $('stageResult').innerHTML =
-                '<div class="result-heading"><h2>' +
-                esc(s.title) +
-                '</h2><p>' +
-                esc([s.artist, mode].filter(Boolean).join(' · ')) +
-                uiText('player.d67c6852af6c') +
-                (db.settings.resultGrouping === 'combined'
-                    ? [{ mic: uiText('player.08b602275aee'), result: combineResults(displayed) }]
-                    : displayed
-                )
-                    .map(
-                        (r) =>
-                            '<section><h3 style="color:' +
-                            (colors[r.mic - 1] || colors[0]) +
-                            '">' +
-                            (r.mic === '全体' ? uiText('player.08b602275aee') : 'MIC ' + r.mic) +
-                            '</h3>' +
-                            resultHTML(r.result, s.notes, this.key) +
-                            '</section>',
-                    )
-                    .join('') +
-                uiText('player.c1066e48ef47');
+            const entries = db.settings.resultGrouping === 'combined'
+                ? [{mic:0,result:combineResults(displayed)}] : displayed;
+            $('stageResult').innerHTML = stageResults(s,mode,entries,this.key);
             animateResults($('stageResult'));
             this.playBgm('result');
             this.publish();

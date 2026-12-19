@@ -60,12 +60,15 @@ async function renderStandby() {
     for (const clip of clips) {
         const item = document.createElement('div');
         item.className = 'standby-asset';
-        const setting = (standbySettings[clip.url] ||= { enabled: true, volume: 1 });
+        const setting = { enabled: true, volume: 1, ...standbySettings[clip.url] };
         const use = document.createElement('label'),
             check = document.createElement('input');
         check.type = 'checkbox';
         check.checked = setting.enabled !== false;
-        check.onchange = () => (setting.enabled = check.checked);
+        check.onchange = () => {
+            setting.enabled = check.checked;
+            standbySettings[clip.url] = setting;
+        };
         use.append(check, document.createTextNode(uiText('assets-ui.50a40ab97c0d') + clip.name));
         const preview = document.createElement('video');
         preview.controls = true;
@@ -83,6 +86,7 @@ async function renderStandby() {
         output.textContent = volume.value + '%';
         volume.oninput = () => {
             setting.volume = Number(volume.value) / 100;
+            standbySettings[clip.url] = setting;
             preview.volume = setting.volume;
             output.textContent = volume.value + '%';
         };

@@ -40,11 +40,18 @@ try {
             write({ state: 'running', message: 'データを移行中: ' + files + 'ファイル' }),
     });
     fs.renameSync(temporary, destination);
+    // The destination is already usable. A cleanup failure must not report a failed migration.
+    try {
+        const resolved = fs.realpathSync(job);
+        if (path.dirname(resolved) !== fs.realpathSync(parent) ||
+            !path.basename(resolved).startsWith('.singroom-migration-') ||
+            fs.lstatSync(job).isSymbolicLink())
+            throw Error('作業フォルダを確認してください');
+        fs.rmSync(resolved, { recursive: true, force: true });
+    } catch {
+        report.warnings.push('移行用の一時フォルダが残りました: ' + job);
+    }
     write({ state: 'success', destination, report });
-    // Only this newly created job can be removed. The original ZIPs are never modified.
-    if (path.dirname(job) !== parent || !path.basename(job).startsWith('.singroom-migration-'))
-        throw Error('作業フォルダを確認してください');
-    fs.rmSync(job, { recursive: true, force: true });
 } catch (e) {
     write({ state: 'error', error: e.message, workFolder: job });
     process.exitCode = 1;

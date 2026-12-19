@@ -100,3 +100,14 @@
     }
 }
 #settingsDialog .settings-content .mic-test-panel p:empty {display:none}
+
+dialog.studio-conflict[open] {
+    display:grid;
+    width:min(30rem, calc(100vw - 32px));
+    padding:24px;
+    gap:12px;
+    background:var(--panel);
+    overflow:auto;
+}
+.studio-conflict :is(h2,p) {margin:0;overflow-wrap:anywhere}
+.studio-conflict button {min-height:44px}

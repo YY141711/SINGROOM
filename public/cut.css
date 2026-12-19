@@ -133,3 +133,86 @@
 #addDialog .source-choices button {font-size:.9rem;min-height:36px;margin:0}
 #addDialog .source-choices button[aria-pressed=true] {color:white;background:#873052}
 #addDialog #songForm [hidden], #timelineDialog .cut-panel[hidden] {display:none!important}
+
+
+/* Synchronization is a workbench with settings, a result list and fixed job controls. */
+#timelineSyncDialog[open] {
+    width:min(1080px, calc(100vw - 32px));
+    max-width:none;
+    height:min(780px, calc(100dvh - 32px));
+    max-height:none;
+    background:var(--bg);
+    display:flex;
+    flex-direction:column;
+    padding:0;
+    gap:0;
+    overflow:hidden;
+}
+#timelineSyncDialog [hidden] {display:none!important}
+#timelineSyncDialog .alignment-heading {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:8px 16px;
+    border-bottom:1px solid var(--line);
+    background:var(--panel);
+}
+#timelineSyncDialog .alignment-heading :is(h2,.menu-back) {margin:0}
+#timelineSyncDialog .alignment-heading .menu-back {position:static}
+#timelineSyncDialog #timelineSyncPanel {
+    display:grid;
+    flex:1;
+    min-height:0;
+    grid-template-rows:minmax(0,1fr) auto;
+    margin:0;
+    background:transparent;
+}
+#timelineSyncDialog .alignment-columns {
+    min-height:0;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);
+}
+#timelineSyncDialog .alignment-columns > div,
+#timelineSyncDialog .alignment-columns > section {
+    min-width:0;
+    overflow:auto;
+    padding:16px;
+}
+#timelineSyncDialog .alignment-controls {border-right:1px solid var(--line)}
+#timelineSyncDialog .alignment-controls > :first-child {margin-top:0}
+#timelineSyncDialog :is(h3,.alignment-results p) {margin:0 0 8px}
+#timelineSyncDialog .alignment-options {margin:12px 0 0}
+#timelineSyncDialog .alignment-options summary {padding:8px 0;cursor:pointer}
+#timelineSyncDialog .alignment-filter {
+    display:flex;
+    flex-direction:row;
+    align-items:center;
+    gap:8px;
+    margin:4px 0 8px;
+}
+#timelineSyncDialog .alignment-review {gap:0;overflow:visible}
+#timelineSyncDialog .alignment-review-row {
+    padding:6px 0;
+    border:0;
+    border-bottom:1px solid var(--line);
+    border-radius:0;
+}
+#timelineSyncDialog .alignment-review-row button {min-width:0;overflow-wrap:anywhere}
+#timelineSyncDialog :is(.confidence-score,.confidence-warning) {font-size:.875rem}
+#timelineSyncDialog .alignment-footer {
+    border-top:1px solid var(--line);
+    background:var(--panel);
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px 16px;
+    padding:8px 16px 12px;
+}
+#timelineSyncDialog .alignment-actions,
+#timelineSyncDialog #alignmentStatus {grid-column:1/-1;margin:0}
+#timelineSyncDialog .alignment-footer label {margin:0}
+#timelineSyncDialog progress {height:6px;accent-color:var(--accent)}
+@media(max-width:720px) {
+    #timelineSyncDialog .alignment-columns {display:block;overflow:auto}
+    #timelineSyncDialog .alignment-columns > :is(div,section) {overflow:visible;border:0}
+    #timelineSyncDialog .alignment-results {border-top:1px solid var(--line)}
+}

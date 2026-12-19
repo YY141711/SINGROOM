@@ -8,7 +8,8 @@ import { configureStagePreview, receiveTimelinePreview } from './timeline-stage-
 import { guideAvailability } from './guide-model.js';
 import { needsLocalEdit } from './song-status.js';
 import { markSVG } from './technique-marks.js';
-import { openBgmSettings, saveBgmSettings } from './bgm-ui.js';
+import { changedSettings, conflictingSettings, keepRemote } from './studio-changes.js';
+import { bgmValues, openBgmSettings, saveBgmSettings } from './bgm-ui.js';
 import { combineResults } from './performance-model.js';
 import { keyboardCells, modifyKana } from './search-keyboard-model.js';
 import { durationLabel, dateLabel } from './song-info-model.js';
@@ -780,7 +781,10 @@ async function devices(keepSelection = false) {
     deviceValues ??= readDevices();
     $('leakMicIndex').dispatchEvent(new Event('devicesloaded'));
 }
+let studioBase, studioInitial;
 $('settings').onclick = () => {
+    studioBase = structuredClone(db.settings);
+    deviceValues = null;
     openBgmSettings();
     $('resultGrouping').value = db.settings.resultGrouping || 'separate';
     $('otherGenreLast').checked = db.settings.otherGenreLast !== false;
@@ -822,6 +826,7 @@ $('settings').onclick = () => {
     colorPreview();
     fontPreview();
     refreshAssets().catch((e) => toast(e.message));
+    studioInitial = { ...readStudio(), ...bgmValues() };
     $('settingsDialog').showModal();
     devices().catch((e) => toast(e.message));
 };
@@ -853,7 +858,7 @@ $('micAccess').onclick = async () => {
         stream.getTracks().forEach((t) => t.stop());
     }
 };
-$('saveSettings').onclick = async () => {
+function readStudio() {
     let policy;
     try {
         policy = scoringPolicy(
@@ -869,7 +874,7 @@ $('saveSettings').onclick = async () => {
         return;
     }
     const color = $('lyricColorCode').value.trim();
-    if (!CSS.supports('color', color)) return toast(uiText('app.fdc916ae0cdb'));
+    if (!CSS.supports('color', color)) return toast(uiText('app.fdc916ae0cdb'), false);
     const currentDevices = readDevices();
     const mics = currentDevices.slice(0,4),
         enabled = mics.filter((id) => id !== 'off');
@@ -908,12 +913,84 @@ $('saveSettings').onclick = async () => {
         ['bgmVolume', 0, 1],
     ])
         settings[k] = Math.max(min, Math.min(max, Number($(k).value) || min));
-    Object.assign(settings, await saveBgmSettings(), assetSettings(), {
-        resultGrouping: $('resultGrouping').value,
+    return { ...settings, ...assetSettings(), resultGrouping: $('resultGrouping').value };
+}
+
+function conflictLabel(key) {
+    const labels = {
+        scoringPolicy: 'studio.policy', micLatency: 'studio.latency', mics: 'studio.inputs',
+        standbyBgms: 'studio.standby', resultBgm: 'studio.result', standbyVideos: 'studio.videos',
+    };
+    if (labels[key]) return uiText(labels[key]);
+    const id = { language: 'displayLanguage', lyricColor: 'lyricColorCode' }[key] || key;
+    const label = $(id)?.closest('label');
+    return [...(label?.childNodes || [])].filter(node => node.nodeType === 3)
+        .map(node => node.textContent.trim()).join(' ').trim() || key;
+}
+
+function chooseSettings(keys) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'studio-conflict';
+    dialog.setAttribute('aria-labelledby', 'studioConflictTitle');
+    const title = document.createElement('h2');
+    title.id = 'studioConflictTitle';
+    title.textContent = uiText('studio.conflict');
+    const fields = document.createElement('p');
+    fields.textContent = keys.map(conflictLabel).join(' / ');
+    const help = document.createElement('p');
+    help.textContent = uiText('studio.resolve');
+    dialog.append(title, fields, help);
+    for (const choice of ['cancel', 'remote', 'mine']) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.choice = choice;
+        button.textContent = uiText('studio.' + choice);
+        button.onclick = () => dialog.close(choice);
+        dialog.append(button);
+    }
+    document.body.append(dialog);
+    return new Promise(resolve => {
+        dialog.onclose = () => {
+            dialog.remove();
+            resolve(dialog.returnValue);
+        };
+        dialog.showModal();
     });
-    await change('settings', { settings });
-    $('settingsDialog').close();
-    toast(uiText('app.e13eb5d07855'));
+}
+
+$('saveSettings').onclick = async () => {
+    const values = readStudio();
+    if (!values) return;
+    const dialog = $('settingsDialog');
+    const saveButton = $('saveSettings');
+    if (dialog.inert) return;
+    const label = saveButton.textContent;
+    saveButton.textContent = uiText('studio.saving');
+    dialog.inert = true;
+    const preventClose = event => event.preventDefault();
+    dialog.addEventListener('cancel', preventClose, true);
+    try {
+        let settings = changedSettings(studioInitial, { ...values, ...await saveBgmSettings() });
+        const latest = (await api('/api/library?fields=settings')).settings;
+        const conflicts = conflictingSettings(studioBase, latest, settings);
+        if (conflicts.length) {
+            const choice = await chooseSettings(conflicts);
+            if (choice === 'remote') settings = keepRemote(settings, conflicts);
+            else if (choice !== 'mine') return;
+        }
+        const expectedSettings = Object.fromEntries(Object.keys(settings).map(k => [k, latest[k]]));
+        if (Object.keys(settings).length) await change('settings', { settings, expectedSettings });
+        else await reload();
+        dialog.close();
+        toast(uiText('app.e13eb5d07855'));
+    } catch (error) {
+        toast(error.message, false);
+    } finally {
+        dialog.inert = false;
+        saveButton.textContent = label;
+        dialog.removeEventListener('cancel', preventClose, true);
+        if (dialog.open) saveButton.focus();
+    }
 };
 $('clearHistory').onclick = async () => {
     if (confirm(uiText('app.5e090f2cb317'))) {

@@ -8,10 +8,29 @@ function keepTiming(result, old) {
     }
     return r;
 }
+export function alignmentReadingHints(line) {
+    if (!line.readingManual || line.words?.length || !line.ruby?.length) return line;
+    if (line.ruby.map(part => part.text).join('') !== line.text) return line;
+    return {
+        ...line,
+        words: line.ruby.map(part => ({
+            surface: part.text,
+            reading: part.reading,
+            reading_source: part.reading ? 'manual' : 'dictionary',
+        })),
+    };
+}
+
+export function keepManualReadings(result, original) {
+    if (!original.readingManual || original.text !== result.text) return result;
+    return { ...result, ruby: original.ruby, readingManual: true };
+}
+
 export function preserveUncertainAlignment(previous, lines) {
     return previous.map((old, i) => {
-        const line = lines[i] || { ...old, matched: false, confidence: null };
-        if (!old) return { ...line, matched: false, start: null, end: null };
+        if (old.kind === 'interlude') return old;
+        const line = { ...old, timing_preserved: undefined, displayMatched: undefined,
+            ...(lines[i] || { matched: false, confidence: null }) };
         const uncertain =
             line.matched === false ||
             !Number.isFinite(line.confidence) ||
@@ -35,17 +54,6 @@ export function preserveUncertainAlignment(previous, lines) {
             }));
             return r;
         }
-        return {
-            ...line,
-            words: line.words?.map((w, j) =>
-                w.matched === false || !Number.isFinite(w.confidence)
-                    ? {
-                          ...keepTiming(w, old.words?.[j]),
-                          timing_preserved: true,
-                          displayMatched: old.words?.[j]?.matched,
-                      }
-                    : w,
-            ),
-        };
+        return keepManualReadings(line, old);
     });
 }
