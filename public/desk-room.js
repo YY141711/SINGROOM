@@ -3,6 +3,10 @@ import { $, db, api, change, toast } from './shared.js';
 import { t, language } from './i18n.js';
 import { esc } from './model.js';
 import { userHistory, userRange, recommendations } from './users-model.js';
+import { controlIcon } from './control-icons.js';
+import { takeDetail } from './stage-view.js';
+import { aiResultHTML } from './ai-scoring-ui.js';
+import { combineResults } from './performance-model.js';
 import { noteName } from './engine.js';
 
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -22,21 +26,29 @@ export function mountRoomPages({ page, button, rows, go, back, render, dialog, c
     let request = 0;
     function status() {
         const control = header.querySelector('[data-do=scoring]');
-        control.textContent = activeMode() === 'off' ? t('scoring.title') : modeName(activeMode());
+        control.querySelector('.control-label').textContent =
+            activeMode() === 'off' ? t('desk.scoring') : modeName(activeMode());
         control.title = t('room.inUse') + ' ' + modeName(activeMode());
     }
+    const storedResults = entry => entry.results || (entry.result ? [{ mic: 1, result: entry.result }] : []);
+    const resultKey = entry => entry.id ||
+        JSON.stringify([entry.date, entry.userId, entry.songId, entry.song]);
     function historyRows(items) {
         if (!items.length) return '<p class="empty">' + t('desk.no.songs.sung.yet') + '</p>';
         const songs = new Set(db.songs.map(s => s.id));
         return items.map(h => {
-            const scores = (h.results || []).filter(r => r.result?.valid && Number.isFinite(r.result.score))
+            const scores = storedResults(h).filter(r => r.result?.valid && Number.isFinite(r.result.score))
                 .map(r => r.result.score.toFixed(2)).join(' / ');
             const date = new Date(h.date);
             const info = [h.artist, isNaN(date) ? '' : date.toLocaleDateString(language)].filter(Boolean);
             const body = '<strong>' + esc(h.song) + '</strong><small>' + esc(info.join(' · ')) +
                 '</small><span>' + esc(scores) + '</span>';
-            return songs.has(h.songId) ? button('song', body, h.songId, 'record') :
-                '<button disabled class="record">' + body + '</button>';
+            const track = songs.has(h.songId) ? button('song', body, h.songId, 'record') :
+                '<div class="record">' + body + '</div>';
+            const details = (storedResults(h).length || h.aiResults?.length)
+                ? button('pastResult', controlIcon('score') + t('show.details'), resultKey(h), 'history-score')
+                : '';
+            return '<div class="history-row">' + track + details + '</div>';
         }).join('');
     }
     function users() {
@@ -62,9 +74,10 @@ export function mountRoomPages({ page, button, rows, go, back, render, dialog, c
             content = list.length ? rows(list) :
                 '<p class="empty">' + t('room.empty.' + tab) + '</p>';
         }
-        page.innerHTML = `<section class="person-page">
+        page.innerHTML = `<div class="heading profile-heading">
+            ${button('back', controlIcon('back') + t('desk.backToUsers'))}
+        </div><section class="person-page">
             <div class="identity">
-                ${button('back',t('desk.users'))}
                 ${portrait(user)}<h1>${esc(nameOf(user))}</h1>
                 <p>${t('room.performances')}　${history.length}</p>
                 ${guest ? '' : '<p>' + t('room.range') + '　' +
@@ -230,6 +243,20 @@ export function mountRoomPages({ page, button, rows, go, back, render, dialog, c
             toast(err.message,false);
         } finally {saving=false;}
     }
+    function historicalResult(screen) {
+        const entry = db.history.find(row => resultKey(row) === screen.id);
+        if (!entry) return back();
+        const normal = storedResults(entry).filter(item => item?.result);
+        const results = normal.length > 1 && db.settings.resultGrouping === 'combined'
+            ? [{ mic: null, result: combineResults(normal) }]
+            : normal;
+        const entries = results.map(item => '<section class="history-take"><h2>' +
+            (item.mic == null ? t('player.08b602275aee') : 'MIC ' + esc(item.mic)) +
+            '</h2>' + takeDetail(item.result) + '</section>').join('');
+        page.innerHTML = '<div class="heading">' + button('back', controlIcon('back') + t('desk.back')) +
+            '<h1>' + esc(entry.song) + '</h1></div><div id="rows" class="history-takes">' +
+            entries + aiResultHTML(entry.aiResults) + '</div>';
+    }
     function draw(screen) {
         status();
         if (screen.name==='users') users();
@@ -238,12 +265,14 @@ export function mountRoomPages({ page, button, rows, go, back, render, dialog, c
             page.innerHTML = button('back',t('desk.back')) + '<h1>'+t('desk.full.history')+
                 '</h1><div id="rows">'+ historyRows(db.history) + '</div>';
         } else if (screen.name==='scoring') scoring(screen);
+        else if (screen.name === 'pastResult') historicalResult(screen);
         else return false;
         return true;
     }
     function action(key, value, b) {
         const screen = current();
         switch (key) {
+            case 'pastResult': return go({ name: 'pastResult', id: value });
             case 'profile': return go({name:key,id:value});
             case 'profileTab': screen.tab=value;screen.scroll=0;screen.focus=-1;return render();
             case 'personEdit': return edit(value);

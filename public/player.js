@@ -486,7 +486,13 @@ export class Player {
         if ($('micLegend').innerHTML !== html) $('micLegend').innerHTML = html;
     }
     stopMic() {
-        for (const m of this.singers) m.stop();
+        for (const mic of this.singers) {
+            try {
+                mic.stop();
+            } catch (error) {
+                console.warn('Microphone cleanup failed', error);
+            }
+        }
     }
     stopMedia() {
         this.bgmTicket = (this.bgmTicket || 0) + 1;
@@ -780,7 +786,6 @@ export class Player {
             if (token !== this.serial) return;
             this.applyMix();
             this.syncGuide(true);
-            $('remoteHint').textContent = uiText('player.ab8431cb09e6');
             $('pitchArea').hidden = !this.scoring;
             this.publish();
         } catch (e) {

@@ -6,11 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>SINGROOM</title>
     <link rel="stylesheet" href="desk.css">
+    <link rel="stylesheet" href="boot.css">
+    <script defer src="boot.js"></script>
 </head>
-<body>
-    <nav id="roomBar"></nav>
-    <main id="page"></main>
-    <footer id="session"></footer>
+<body data-booting>
+    <div id="bootScreen" role="status">
+        <strong>SING<span>ROOM</span></strong>
+        <p>@@i18n:boot.loading@@</p>
+        <button id="bootRetry" type="button" hidden>@@i18n:boot.retry@@</button>
+    </div>
+    <nav id="roomBar" hidden aria-label="@@i18n:room.controls@@"></nav>
+    <main id="page" hidden></main>
+    <footer id="session" hidden></footer>
     <dialog id="confirm"></dialog>
     <div id="toast" popover="manual" role="status"></div>
     <script type="module" src="desk.js"></script>

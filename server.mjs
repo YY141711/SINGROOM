@@ -526,7 +526,25 @@ const server = http.createServer(async (req, res) => {
         if (rel === '/api/languages' && req.method === 'GET')
             return send(res, 200, { items: languages(root) });
         if (rel === '/') rel = '/index.html';
-        if (rel === '/index.html' && u.searchParams.get('touch') === '1') rel = '/desk.html';
+        if (rel === '/index.html' && u.searchParams.has('touch')) {
+            const mode = u.searchParams.get('touch');
+            const tool = u.searchParams.get('tool');
+            if (mode === 'classic') {
+                const query = new URLSearchParams({ touch: '1' });
+                if (tool === 'add' || tool === 'edit') {
+                    query.set('touch', 'editor');
+                    query.set('tool', tool);
+                } else if (tool === 'settings') {
+                    query.set('touch', 'studio');
+                } else if (['remote', 'history', 'users', 'scoring', 'song'].includes(tool)) {
+                    query.set('view', tool);
+                }
+                if (u.searchParams.has('song')) query.set('song', u.searchParams.get('song'));
+                res.writeHead(302, { Location: '/?' + query });
+                return res.end();
+            }
+            if (mode !== 'studio' && mode !== 'editor') rel = '/desk.html';
+        }
         const base =
             rel.startsWith('/media/') ||
             rel.startsWith('/backgrounds/') ||

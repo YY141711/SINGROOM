@@ -229,3 +229,46 @@ dialog label {display:block;margin-top:16px}
     #session.show-tools [data-do=remote] {display:none}
     #session.show-tools :is([data-do=take],[data-do=hold]) {flex:1;font-size:1rem}
 }
+
+
+/* Short labels remain visible alongside the icons. */
+.control-icon {flex:none;vertical-align:middle}
+#roomBar .nav-control {gap:6px;padding:6px clamp(8px,1.2vw,20px);white-space:nowrap}
+#roomBar .nav-control .control-label {color:inherit}
+#roomBar .nav-control[data-value="stop"] {color:#ffb0be}
+#roomBar .nav-control[data-value="stop"]:not(:disabled) {background:#642537;color:#fff}
+#roomBar .nav-control[data-value="stop"]:not(:disabled):hover {background:#803349}
+.choices {grid-template-rows:auto minmax(92px,2fr) minmax(54px,1fr) minmax(54px,1fr) auto}
+.choices .large {flex-direction:column;gap:5px}
+.choices .large svg {width:clamp(24px,3.4vw,42px);height:auto}
+.profile-heading button,.history-score {background:transparent}
+.profile-heading button {padding-inline:8px;justify-content:flex-start}
+.person-page .identity {background:transparent;border-radius:0}
+.history-row {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:stretch;
+    border-bottom:1px solid var(--line);
+}
+.history-row .record {border-bottom:0}
+.history-score {font-size:.875rem}
+.history-takes {display:flex;flex-direction:column;gap:16px}
+.history-take {padding-block:12px;border-bottom:1px solid var(--line)}
+#session .desk-date {display:grid;place-items:center;padding-inline:12px}
+@media(max-width:900px) {
+    #roomBar .nav-control {flex-direction:column;font-size:.9rem;flex:1}
+}
+@media(max-width:680px) {
+    #roomBar {grid-template-columns:repeat(4,minmax(0,1fr))}
+    #roomBar .nav-control {min-height:50px;padding:4px;white-space:normal;line-height:1.15}
+    #roomBar .nav-control .control-icon {width:18px;height:18px}
+    #roomBar .nav-control[data-value="stop"] {grid-column:span 2}
+    .choices {grid-template-rows:auto 76px 48px 48px 48px}
+    .history-row .record {padding-inline:4px}
+    .history-score {padding-inline:6px}
+    .history-score svg,.desk-date {display:none!important}
+    .person-page .identity button:last-child {grid-row:3;grid-column:2/-1}
+}
+@media(max-height:555px) and (min-width:681px) {
+    #roomBar .nav-control {min-height:44px;flex-direction:row}
+}

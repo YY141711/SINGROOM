@@ -577,3 +577,9 @@ S05で歌手・曲を分けた実歌唱評価を行い、同一人物の音量�
 - `runtime/node.exe scripts/benchmark-launch.mjs` は既存配布ZIPの入口に作業中の本体を載せた隔離試験。別の作業ディレクトリから、新規起動、代替ポートの実ウィンドウ一枚、日本語と空白のある場所への移動、曲と設定の再読込、旧サーバーでのウィンドウ起動を確認した。
 - `runtime/node.exe scripts/benchmark-stage.mjs --lan --block-audio --four --results-ui` は同一PCの別ブラウザーでLANアドレスへ接続。無効な認証の拒否、QRリンクによる接続と再接続、選曲・予約、音声開始の解除、模擬4入力での自然終了、個別結果・保持・再開、再読込後の履歴を確認した。JS自動テスト389件成功。
 - 現環境で未確認なのは物理マイク、テレビの視距離、別端末からのQR読み取りと実際の無線接続。検証には既存の配布ZIPを利用し、更新用ファイルを生成していない。
+
+## v3.14.0　操作端末の統合
+
+[キョクナビ JR-300の製品資料](https://www.hitachi-solutions.co.jp/company/press/news/2011/0804.pdf#page=1)では曲名や歌手名がアイコン付きの入口。[Smart DAM Aiの取扱説明書](https://www.dkkaraoke.co.jp/business/karaoke_service/products_denmoku/smartdam_ai/tm30_v01.pdf#page=8)ではリモコンと演奏中止が前面の専用キー。[PM800zBの取扱説明書](https://www.dkkaraoke.co.jp/business/karaoke_service/products_denmoku/denmokupm800zb/PM800zB_v01.pdf#page=16)では再生や停止に三角や四角を使う。SINGROOMは短い文字と操作の意味を示すアイコンを併記し、演奏停止に常時アクセスできるようにした。
+
+旧操作ルートは新画面へ誘導し、選曲・予約・リモコン・ユーザーの旧DOMを削除した。制作ツールとステージの役割を分け、既存の曲・履歴は同じデータから読む。音声の停止は各マイクで一度だけ行う。

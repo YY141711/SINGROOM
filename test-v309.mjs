@@ -105,7 +105,9 @@ test('Sync and tap are modal menus, zoom follows transport and tablet settings r
     assert.ok(html.includes('<dialog id="timelineSyncDialog"'));
     assert.ok(html.includes('<dialog id="timelineTapDialog"'));
     assert.ok(!html.includes('id="touchFull"'));
-    assert.ok(html.includes('id="touchSettings"'));
+    const desk = fs.readFileSync(new URL('./public/desk.js', import.meta.url), 'utf8');
+    assert.match(desk, /href="\/\?touch=studio"/);
+    assert.ok(!html.includes('id="touchSettings"'));
     const js = fs.readFileSync(new URL('./public/timeline.js', import.meta.url), 'utf8');
     assert.match(js, /addEventListener\('focusout',\s*readingOut\)/);
     assert.ok(

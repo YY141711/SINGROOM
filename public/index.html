@@ -37,232 +37,30 @@
         <link rel="stylesheet" href="ai-scoring.css" />
         <link rel="stylesheet" href="touch-workspace.css" />
         <link rel="stylesheet" href="production-workspace.css" />
-        <link rel="stylesheet" href="room-shell.css" />
-        <link rel="stylesheet" href="console.css" />
         <link rel="stylesheet" href="cut.css" />
         <link rel="stylesheet" href="studio.css" />
         <link rel="stylesheet" href="stage-workspace.css" />
+        <link rel="stylesheet" href="boot.css" />
+        <script defer src="boot.js"></script>
+        <script type="module" src="app.js"></script>
     </head>
-    <body>
-        <header>
-            <a class="logo" href="/">SING<span>ROOM</span><small>PORTABLE KARAOKE STUDIO</small></a>
+    <body data-booting>
+        <div id="bootScreen" role="status">
+            <strong>SING<span>ROOM</span></strong>
+            <p>@@i18n:boot.loading@@</p>
+            <button id="bootRetry" type="button" hidden>@@i18n:boot.retry@@</button>
+        </div>
+        <header class="display-toolbar" hidden>
+            <span class="display-brand">SING<span>ROOM</span></span>
             <div class="header-right">
-                <button id="openTouch">@@i18n:html.152a05d697bd@@</button><button id="full">@@i18n:html.a99db113e52e@@</button><button id="roomButton">@@i18n:html.4d877bb21259@@</button><button id="settings">@@i18n:html.cb1b6b6d462c@@</button>
+                <button id="openTouch" type="button">@@i18n:display.controller@@</button>
+                <button id="roomButton" type="button">@@i18n:display.pair@@</button>
+                <button id="full" type="button">@@i18n:display.clean@@</button>
+                <button id="settings" type="button">@@i18n:html.cb1b6b6d462c@@</button>
+                <button id="displayStop" type="button" disabled>@@i18n:desk.stop@@</button>
             </div>
         </header>
-        <nav id="roomBar" aria-label="@@i18n:room.controls@@">
-            <strong class="room-brand">SING<span>ROOM</span></strong>
-            <button data-view="home">@@i18n:html.49339890223b@@</button>
-            <button data-view="queue">@@i18n:html.b8e8bd457dd7@@</button>
-            <button data-view="remote">@@i18n:html.adf75d7b0498@@</button>
-            <button id="roomMore" aria-controls="roomTools" aria-expanded="false">@@i18n:room.more@@</button>
-            <div id="roomTools">
-                <button id="usersButton">@@i18n:html.11f06de567b8@@</button>
-                <button id="scoringToggle">@@i18n:html.a1caf9bb6dc5@@</button>
-                <button id="touchSettings">@@i18n:html.cb1b6b6d462c@@</button>
-                <button data-command="stop">@@i18n:html.bd885900da0b@@</button>
-            </div>
-        </nav>
-        <section id="selectionDesk" hidden>
-            <div class="desk-heading">
-                <h1>@@i18n:room.find@@</h1>
-                <time id="touchDate"></time>
-            </div>
-            <div class="home-search">
-                <button id="artistSearchMode" data-search="artist">
-                    <svg viewBox="0 0 48 48" aria-hidden="true">
-                        <rect x="16" y="3" width="16" height="27" rx="8"/>
-                        <path d="M9 21a15 15 0 0 0 30 0M24 36v8m-8 0h16"/>
-                    </svg>
-                    @@i18n:html.de6e415bd10d@@
-                </button>
-                <button id="songSearchMode" data-search="title">
-                    <svg viewBox="0 0 48 48" aria-hidden="true">
-                        <path d="M17 35V11l23-5v24M17 18l23-5"/>
-                        <ellipse cx="10" cy="36" rx="7" ry="5.5"/>
-                        <ellipse cx="33" cy="31" rx="7" ry="5.5"/>
-                    </svg>
-                    @@i18n:html.a35f39fd43d0@@
-                </button>
-            </div>
-            <div class="home-browse">
-                <button data-discovery="ranking">
-                    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 27V15h8v12m0 0V5h8v22m0 0V19h8v8Z"/></svg>
-                    @@i18n:room.ranking@@
-                </button>
-                <button data-discovery="genres">
-                    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 4h9v9H4zM19 4h9v9h-9zM4 19h9v9H4zM19 19h9v9h-9z"/></svg>
-                    @@i18n:room.genres@@
-                </button>
-                <button data-view="history" class="home-history">
-                    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 6v7h7M4 13a12 12 0 1 1 2 10M16 9v8l5 3"/></svg>
-                    @@i18n:html.94b842360f3f@@
-                </button>
-            </div>
-            <div class="room-status">
-                <button data-view="remote"><span id="deskPhase"></span><b id="nowPlaying"></b></button>
-                <button data-view="queue"><span>@@i18n:room.next@@</span><b id="deskNext"></b></button>
-            </div>
-        </section>
-        <main>
-            <aside id="browsePanel">
-                <section id="searchPanel">
-                    <button id="searchBack" hidden>@@i18n:html.710f93df3100@@</button>
-                    <div class="row">
-                        <h2 id="searchHeading">@@i18n:html.2fc4c4481ba8@@</h2>
-                        <select id="searchField" aria-label="@@i18n:html.47f00874f16a@@" hidden>
-                            <option value="all">@@i18n:html.b55eb06d25e1@@</option>
-                            <option value="title">@@i18n:html.9b15ebef999b@@</option>
-                            <option value="artist">@@i18n:html.a804ca0c7be0@@</option>
-                        </select>
-                    </div>
-                    <div class="search" id="searchInputRow">
-                        <input id="search" enterkeyhint="search" aria-labelledby="searchHeading" placeholder="@@i18n:html.2dc82f327f0b@@" /><button
-                            id="filterButton"
-                        >
-                            @@i18n:html.9609b18ad430@@</button
-                        ><button id="runSearch" class="primary">@@i18n:html.1b6b1a6f8931@@</button>
-                    </div>
-                    <div id="finderBody">
-                        <div id="letterBoard" hidden></div>
-                        <section id="candidatePanel" hidden>
-                            <div class="row">
-                                <h3 id="suggestionHeading">@@i18n:html.b3cd0ed8a602@@</h3>
-                                <button id="refreshRecommendations">
-                                    @@i18n:html.10a585d16e53@@
-                                </button>
-                            </div>
-                            <p class="muted" id="suggestionHint">@@i18n:html.7693d52a5a4e@@</p>
-                            <div id="recommendationList"></div>
-                        </section>
-                    </div>
-                    <section id="artistProfile" hidden>
-                        <button id="artistBack">@@i18n:html.f3fe364c3f11@@</button>
-                        <div class="section-label">ARTIST</div>
-                        <h2 id="artistName"></h2>
-                        <p id="artistReading"></p>
-                        <p id="artistStats"></p>
-                        <div id="artistGenres"></div>
-                    </section>
-                    <div class="row">
-                        <span id="count">@@i18n:html.2b47841cf30f@@</span
-                        ><label class="sort-label" id="sortLabel" hidden
-                            >@@i18n:html.4a873c9e20d0@@<select id="songSort">
-                                <option value="kana">@@i18n:html.b01d0d623243@@</option>
-                                <option value="new">@@i18n:html.45d70c477c4a@@</option>
-                            </select></label
-                        ><button id="add" class="subtle">@@i18n:html.028caab38e47@@</button>
-                    </div>
-                    <div class="search-results-layout"><div id="library"></div></div>
-                </section>
-                <section id="usersPage" hidden>
-                    <h2>@@i18n:html.11f06de567b8@@</h2>
-                    <div id="userCards" class="user-cards"></div>
-                </section>
-                <section id="userDetailPage" hidden>
-                    <button id="userDetailBack">@@i18n:html.c21f50d6af19@@</button>
-                    <div id="userDetail"></div>
-                    <button id="userDetailSettings" class="subtle">
-                        @@i18n:html.865b62828183@@
-                    </button>
-                </section>
-                <section id="discoveryPage" hidden>
-                    <button data-view="home">@@i18n:html.1c0e4632cdd2@@</button>
-                    <h2 id="discoveryHeading"></h2>
-                    <p id="rankingExplanation">@@i18n:html.f86d037e45a4@@</p>
-                    <div id="discoveryItems"></div>
-                </section>
-                <section id="songPage" hidden>
-                    <div class="song-page-header">
-                        <button id="songBack">@@i18n:html.4cb63d925f12@@</button>
-                        <div class="detail-management">
-                            <button id="detailEdit" class="subtle">
-                                @@i18n:html.fc7d2dca687f@@
-                            </button>
-                        </div>
-                    </div>
-                    <div class="song-detail">
-                        <div id="detailStatus" class="song-status"></div>
-                        <p id="detailDuration"></p>
-                        <h1 id="detailTitle"></h1>
-                        <button id="detailArtist" class="artist-link"></button>
-                        <div class="detail-metadata-row">
-                            <dl id="detailCredits"></dl>
-                            <div class="detail-previews">
-                                <button id="detailOpening">@@i18n:html.d27cc56dd658@@</button
-                                ><button id="detailLyrics">@@i18n:html.9c82450f405c@@</button>
-                            </div>
-                        </div>
-                        <div class="song-detail-grid">
-                            <div class="detail-left">
-                                <p id="detailTags"></p>
-                                <div class="detail-key">
-                                    <span>@@i18n:html.4c4a9b131e55@@</span>
-                                    <div class="detail-key-controls">
-                                        <button id="detailKeyDown">−</button
-                                        ><strong id="detailKey">0</strong
-                                        ><button id="detailKeyUp">＋</button
-                                        ><button id="detailOriginal">
-                                            @@i18n:html.a9d02a8d7fe5@@
-                                        </button>
-                                    </div>
-                                    <input
-                                        id="detailKeyRange"
-                                        type="range"
-                                        min="-6"
-                                        max="6"
-                                        step="1"
-                                        value="0"
-                                        aria-label="@@i18n:html.4c4a9b131e55@@"
-                                    />
-                                    <div class="key-ruler">
-                                        <span>-6</span><span>-5</span><span>-4</span><span>-3</span
-                                        ><span>-2</span><span>-1</span><span>0</span><span>1</span
-                                        ><span>2</span><span>3</span><span>4</span><span>5</span
-                                        ><span>6</span>
-                                    </div>
-                                </div>
-                                <div class="detail-guide">
-                                    <span>@@i18n:html.505f7d4fd61c@@</span
-                                    ><input id="detailGuide" type="checkbox" hidden />
-                                    <div
-                                        id="detailGuideLevels"
-                                        role="group"
-                                        aria-label="@@i18n:html.89ca509da65f@@"
-                                    >
-                                        <button data-guide-level="0">
-                                            @@i18n:html.01c2df03fd3f@@</button
-                                        ><button data-guide-level="0.18">
-                                            @@i18n:html.6a7339bb7597@@</button
-                                        ><button data-guide-level="0.5">
-                                            @@i18n:html.7d4ca7f48eff@@
-                                        </button>
-                                    </div>
-                                </div>
-                                <div id="detailVersions"></div>
-                                <details id="detailMemo">
-                                    <summary>@@i18n:html.c172093e9a83@@</summary>
-                                    <p id="detailMemoText"></p>
-                                </details>
-                            </div>
-                            <div class="detail-actions">
-                                <button id="detailReserve" class="primary">
-                                    @@i18n:html.07659c6fe6d3@@</button
-                                ><button id="detailPriority">@@i18n:html.7f639e5b20cc@@</button
-                                ><button id="detailReserveOriginal">
-                                    @@i18n:html.2316d3b41e69@@
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-                <section id="queuePanel" class="queue">
-                    <div class="section-label">UP NEXT</div>
-                    <h3>@@i18n:html.9e827bbd9f82@@<span id="queueCount">0</span></h3>
-                    <p class="muted">@@i18n:html.50efb846f734@@</p>
-                    <div id="queue"></div>
-                </section>
-            </aside>
+        <main id="displaySurface" hidden>
             <article id="playerPanel">
                 <div class="stage" id="stage">
                     <video id="standbyVideo" playsinline muted></video
@@ -321,217 +119,8 @@
                     <div id="stageControlNotice" role="status" hidden></div>
                     <div id="stageResult" hidden></div>
                 </div>
-                <section id="playConsole">
-                    <div class="console-song">
-                        <span id="playState">@@i18n:html.2f3ee0fc0581@@</span
-                        ><b id="currentTitle"></b>
-                    </div>
-                    <div class="console-clock">
-                        <span id="elapsed">0:00</span
-                        ><input id="seek" aria-label="@@i18n:room.seek@@" type="range" value="0" min="0" max="100" step=".1" /><span
-                            id="duration"
-                            >0:00</span
-                        >
-                    </div>
-                    <div class="console-tabs">
-                        <button data-remote-tab="transport" aria-pressed="true">@@i18n:touch.transport@@</button>
-                        <button data-remote-tab="mix" aria-pressed="false">@@i18n:touch.mix@@</button>
-                    </div>
-                    <div class="console-body" data-tab="transport">
-                        <div class="console-mixer">
-                            <div class="mix-line">
-                                <span>@@i18n:html.1771ccbd34bf@@</span
-                                ><button data-command="keyDown">−</button><b id="key">0</b
-                                ><button data-command="keyUp">＋</button>
-                            </div>
-                            <div class="mix-line">
-                                <span>@@i18n:html.529d213db1cc@@</span
-                                ><button data-mix-step="tempo" data-delta="-5">−</button
-                                ><output id="remoteTempoValue"></output
-                                ><button data-mix-step="tempo" data-delta="5">＋</button
-                                ><input
-                                    id="remoteTempo"
-                                    type="range"
-                                    min="50"
-                                    max="150"
-                                    step="5"
-                                    value="100"
-                                    hidden
-                                />
-                            </div>
-                            <div class="mix-line">
-                                <span>@@i18n:html.1530b574fcfc@@</span
-                                ><button data-mix-step="mic" data-delta="-5">−</button
-                                ><output id="remoteMicValue"></output
-                                ><button data-mix-step="mic" data-delta="5">＋</button
-                                ><input
-                                    id="remoteMic"
-                                    type="range"
-                                    min="0"
-                                    max="100"
-                                    step="1"
-                                    value="0"
-                                    hidden
-                                />
-                            </div>
-                            <div class="mix-line">
-                                <span>@@i18n:html.d02817fda640@@</span
-                                ><button data-mix-step="audio" data-delta="-5">−</button
-                                ><output id="remoteAudioValue"></output
-                                ><button data-mix-step="audio" data-delta="5">＋</button
-                                ><input
-                                    id="remoteAudio"
-                                    type="range"
-                                    min="0"
-                                    max="100"
-                                    step="1"
-                                    value="80"
-                                    hidden
-                                />
-                            </div>
-                            <div class="mix-line">
-                                <span>@@i18n:html.cf37446f5e6c@@</span
-                                ><button data-mix-step="echo" data-delta="-5">−</button
-                                ><output id="remoteEchoValue"></output
-                                ><button data-mix-step="echo" data-delta="5">＋</button
-                                ><input
-                                    id="remoteEcho"
-                                    type="range"
-                                    min="0"
-                                    max="50"
-                                    step="1"
-                                    value="0"
-                                    hidden
-                                />
-                            </div>
-                            <div class="mix-line">
-                                <span>@@i18n:html.505f7d4fd61c@@</span
-                                ><button data-mix-step="guide" data-delta="-5">−</button
-                                ><output id="remoteGuideValue"></output
-                                ><button data-mix-step="guide" data-delta="5">＋</button
-                                ><input
-                                    id="remoteGuide"
-                                    type="range"
-                                    min="0"
-                                    max="100"
-                                    step="1"
-                                    value="18"
-                                    hidden
-                                />
-                            </div>
-                            <div
-                                class="choice-strip"
-                                role="group"
-                                aria-label="@@i18n:html.505f7d4fd61c@@"
-                            >
-                                <button data-remote-guide-level="0">
-                                    @@i18n:html.01c2df03fd3f@@</button
-                                ><button data-remote-guide-level="0.18">
-                                    @@i18n:html.6a7339bb7597@@</button
-                                ><button data-remote-guide-level="0.5">
-                                    @@i18n:html.7d4ca7f48eff@@</button
-                                ><input id="remoteGuideEnabled" type="checkbox" hidden />
-                            </div>
-                            <div class="mix-line">
-                                <span>@@i18n:html.a4a5b8f565cc@@</span
-                                ><button data-mix-step="melody" data-delta="-5">−</button
-                                ><output id="remoteMelodyValue"></output
-                                ><button data-mix-step="melody" data-delta="5">＋</button
-                                ><input
-                                    id="remoteMelody"
-                                    type="range"
-                                    min="0"
-                                    max="100"
-                                    step="1"
-                                    value="18"
-                                    hidden
-                                />
-                            </div>
-                            <div class="output-choice">
-                                <div
-                                    class="choice-strip"
-                                    role="group"
-                                    aria-label="@@i18n:leak.environment@@"
-                                >
-                                    <button
-                                        type="button"
-                                        data-playback-environment="speakers"
-                                        aria-pressed="true"
-                                    >
-                                        @@i18n:leak.speakers@@
-                                    </button>
-                                    <button
-                                        type="button"
-                                        data-playback-environment="headphones"
-                                        aria-pressed="false"
-                                    >
-                                        @@i18n:leak.headphones@@
-                                    </button>
-                                </div>
-                                <small id="remoteLeakStatus"></small>
-                            </div>
-                        </div>
-                        <div class="transport-side">
-                            <div class="transport-buttons">
-                                <button data-command="pause" class="primary remote-play">@@i18n:html.d99cbbb86ed1@@</button>
-                                <button data-command="rewind">@@i18n:html.e6f77f73f01e@@</button>
-                                <button data-command="forward">@@i18n:html.7446ed8977d3@@</button>
-                                <button data-command="restart">@@i18n:html.a85184b75c14@@</button>
-                                <button id="remoteLyricsButton">@@i18n:html.98f84cd8d697@@</button>
-                                <button data-command="stop">@@i18n:html.bbb6629d3ab2@@</button>
-                                <button data-command="next">@@i18n:html.e506af0e95be@@</button>
-                            </div>
-                            <details class="sync-adjust">
-                                <summary>@@i18n:html.602fed0cfef3@@</summary>
-                                <button data-command="lyricEarlier">
-                                    @@i18n:html.fd80bf7e7a1f@@</button
-                                ><button data-command="lyricLater">
-                                    @@i18n:html.832e6b74f71f@@
-                                </button>
-                                <p>
-                                    @@i18n:html.3f3c00cbb2ec@@<output id="remoteLyricOffset"
-                                        >@@i18n:html.8258845dd9e3@@</output
-                                    >
-                                </p>
-                                <button data-command="videoEarlier">
-                                    @@i18n:html.f18148644ae5@@</button
-                                ><button data-command="videoLater">
-                                    @@i18n:html.0727a432dfbe@@
-                                </button>
-                                <p>
-                                    @@i18n:html.3437878007fb@@<output id="remoteVideoOffset"
-                                        >@@i18n:html.8258845dd9e3@@</output
-                                    >
-                                </p>
-                                <button data-command="scoreEarlier">
-                                    @@i18n:html.f7d7880eea93@@</button
-                                ><button data-command="scoreLater">
-                                    @@i18n:html.d5950aad7d23@@
-                                </button>
-                                <p>
-                                    @@i18n:html.e437526742f1@@<output id="remoteScoreOffset"
-                                        >@@i18n:html.8258845dd9e3@@</output
-                                    >
-                                </p>
-                                <p class="muted" id="remoteHint">@@i18n:html.2924161790ab@@</p>
-                            </details>
-                        </div>
-                    </div>
-                </section>
-                <div class="footnote">
-                    <span>● PRIVATE SESSION</span
-                    ><button data-view="history">@@i18n:html.3ac6a05ace71@@</button>
-                </div>
             </article>
         </main>
-        <section id="historyPanel" hidden>
-            <div class="row">
-                <h2>@@i18n:html.3ac6a05ace71@@</h2>
-                <button data-view="home">@@i18n:html.8fc7f899161b@@</button>
-            </div>
-            <div id="history"></div>
-            <div id="result" hidden></div>
-        </section>
         <div id="toast" role="status" aria-live="polite" popover="manual"></div>
         <dialog id="addDialog">
             <form id="songForm">
@@ -1297,85 +886,6 @@
                 ><button id="saveSettings" class="primary">@@i18n:html.a3030bf8f16d@@</button>
             </div>
         </dialog>
-        <dialog id="queueCancelDialog">
-            <h2>@@i18n:html.49a7be3f98bd@@</h2>
-            <p id="queueCancelTitle"></p>
-            <div class="dialog-actions">
-                <button data-close="queueCancelDialog">@@i18n:html.8fc7f899161b@@</button
-                ><button id="queueCancelConfirm" class="danger">@@i18n:html.bffa0b412ea3@@</button>
-            </div>
-        </dialog>
-        <dialog id="songPreviewDialog">
-            <h2 id="songPreviewTitle"></h2>
-            <p id="openingText"></p>
-            <video id="openingMedia" controls playsinline hidden></video>
-            <div id="openingYouTubeWrap" hidden><div id="openingYouTube"></div></div>
-            <div id="lyricsPreview"></div>
-            <p id="songPreviewStatus" class="muted"></p>
-            <button id="closeSongPreview">@@i18n:html.f6c244f98893@@</button>
-        </dialog>
-        <script type="module" src="app.js"></script>
-        <dialog id="filterDialog">
-            <h2>@@i18n:html.6698f0c111af@@</h2>
-            <div class="catalog-filters">
-                <label
-                    >@@i18n:html.24298c9d6561@@<select id="genreFilter">
-                        <option value="">@@i18n:html.302aea0b708c@@</option>
-                    </select></label
-                ><label
-                    >@@i18n:html.302eafc71d9d@@<select id="tagFilter">
-                        <option value="">@@i18n:html.a65934a8f2c1@@</option>
-                    </select></label
-                ><button id="clearFilters">@@i18n:html.b60f200c2f67@@</button>
-            </div>
-            <button data-close="filterDialog" class="primary">@@i18n:html.4a43673123bc@@</button>
-        </dialog>
-        <dialog id="actionConfirmDialog">
-            <h2 id="actionConfirmHeading"></h2>
-            <p id="actionConfirmText"></p>
-            <label id="reservationUserLabel"
-                >@@i18n:html.f66b9ba97bc7@@<select id="reservationUser" hidden></select>
-                <div
-                    id="reservationCards"
-                    class="user-cards"
-                    role="group"
-                    aria-label="@@i18n:html.f66b9ba97bc7@@"
-                ></div></label
-            ><label id="reservationFavoriteLabel"
-                ><input id="reservationFavorite" type="checkbox" />@@i18n:html.91e561ec343c@@</label
-            ><label id="reservationGuideLabel"
-                ><input id="reservationGuide" type="checkbox" />@@i18n:html.29761f7136c5@@</label
-            >
-            <div class="dialog-actions">
-                <button data-close="actionConfirmDialog">@@i18n:html.bca84ea5c65f@@</button
-                ><button id="actionConfirmYes" class="primary">@@i18n:html.2172de6bb468@@</button>
-            </div>
-        </dialog>
-        <dialog id="usersDialog">
-            <h2>@@i18n:html.11f06de567b8@@</h2>
-            <select id="profileSelect" hidden></select
-            ><img id="profileIcon" class="user-icon" alt="ユーザーアイコン" /><label
-                >@@i18n:html.7ec26292414b@@<input id="profileName" maxlength="80" /></label
-            ><label
-                >@@i18n:html.6fd5a7cceae9@@<input
-                    id="profileIconFile"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp" /></label
-            ><label><input id="profileGuide" type="checkbox" />@@i18n:html.338c73567929@@</label
-            ><button id="profileSave">@@i18n:html.dd4da1f47ac9@@</button
-            ><button id="profileDelete">@@i18n:html.091cf6954755@@</button
-            ><label>@@i18n:html.08717e431eb4@@<input id="newProfileName" maxlength="80" /></label
-            ><button id="profileAdd">@@i18n:html.d91017c932b5@@</button>
-            <div hidden>
-                <p id="profileRange"></p>
-                <h3>@@i18n:html.a5c34900e054@@</h3>
-                <div id="profileRecommendations"></div>
-                <h3>@@i18n:html.3ac6a05ace71@@</h3>
-                <div id="profileHistory"></div>
-            </div>
-            <button id="profileClearHistory">@@i18n:html.f57d144d1b64@@</button
-            ><button data-close="usersDialog">@@i18n:html.f6c244f98893@@</button>
-        </dialog>
         <dialog id="roomDialog">
             <h2>@@i18n:html.873a84c8241e@@</h2>
             <p>@@i18n:html.1bbb4a8e8f76@@</p>
@@ -1677,19 +1187,6 @@
                 ><button id="genreDeleteConfirm" class="danger">@@i18n:html.1f15b0943175@@</button>
             </div>
         </dialog>
-        <dialog id="versionDialog">
-            <h2>@@i18n:html.3ad67c9be4d3@@</h2>
-            <label>@@i18n:html.9d9204881176@@<select id="versionSong"></select></label
-            ><label
-                >@@i18n:html.62ee990d01ed@@<input
-                    id="newVersionLabel"
-                    maxlength="100"
-                    placeholder="@@i18n:html.6f702108202a@@"
-            /></label>
-            <p id="versionStatus"></p>
-            <button id="saveVersion" class="primary">@@i18n:html.866b1f9bf828@@</button
-            ><button data-close="versionDialog">@@i18n:html.8fc7f899161b@@</button>
-        </dialog>
         <dialog id="timelineSyncDialog" class="timeline-overlay" aria-labelledby="alignmentTitle">
             <h2 id="alignmentTitle">@@i18n:html.8cbf3d4797e0@@</h2>
             <section id="timelineSyncPanel" class="alignment-panel" hidden>
@@ -1853,8 +1350,4 @@
         ><button id="menuConfirmYes" class="primary">@@i18n:html.a5630d0b327e@@</button>
     </div>
 </dialog>
-<dialog id="remoteLyricsDialog">
-    <h2 id="remoteLyricsTitle">@@i18n:html.28962b90410a@@</h2>
-    <div id="remoteLyricsText"></div>
-    <button data-close="remoteLyricsDialog">@@i18n:html.f6c244f98893@@</button>
-</dialog>
+

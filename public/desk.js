@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { mountRoomPages } from './desk-room.js';
 import { takeResults, takeDetail } from './stage-view.js';
-import { $, api, db, channel, reload, toast } from './shared.js';
+import { $, api, change, db, channel, reload, toast } from './shared.js';
 import { language, t } from './i18n.js';
-import { versionsFor } from './song-info-model.js';
+import { dateLabel, versionsFor } from './song-info-model.js';
 import { esc, normalize, effectiveCues, vocalBounds, rubyHTML } from './model.js';
 import { allGenres, genreOf, knownTags, songsForArtist, personKey } from './catalog.js';
 import { keyValue } from './room-model.js';
@@ -12,19 +12,30 @@ import { keyboardCells, modifyKana } from './search-keyboard-model.js';
 import { guideAvailability } from './guide-model.js';
 import { layout, searchRows, recentSongs, nextLetters } from './desk-model.js';
 
+import { controlIcon } from './control-icons.js';
+
 document.documentElement.lang = language;
 const page = $('page');
 const modal = $('confirm');
 const button = (action, label, value = '', cls = '') =>
     `<button type="button" class="${cls}" data-do="${action}" data-value="${esc(value)}">${label}</button>`;
 const tool = (name, label, id = '') =>
-    `<a href="/?touch=classic&tool=${name}&song=${encodeURIComponent(id)}">${label}</a>`;
+    `<a href="/?touch=editor&tool=${name}&song=${encodeURIComponent(id)}">${label}</a>`;
+const iconLabel = (icon, label) => controlIcon(icon) + '<span class="control-label">' + label + '</span>';
+const nav = (action, icon, label, value = '') =>
+    button(action, iconLabel(icon, label), value, 'nav-control');
 const send = (cmd, value) => channel.postMessage({ type: 'command', cmd, value });
 const song = id => db.songs.find(s => s.id === id);
 const duration = seconds => Number(seconds) > 0
     ? Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0') : '0:00';
 const stack = [];
-let screen = { name:'home', tab:null };
+const query = new URLSearchParams(location.search);
+const entryView = query.get('view');
+const entrySong = song(query.get('song'));
+const normalEntry = ['queue', 'remote', 'history', 'users', 'scoring'].includes(entryView);
+let screen = entryView === 'song' && entrySong
+    ? { name: 'song', id: entrySong.id, pitch: 0, level: 1 }
+    : { name: normalEntry ? entryView : 'home', tab: null };
 let room = { queue:[], phase:'idle' };
 let pending = null;
 let composing = false;
@@ -74,11 +85,10 @@ function home() {
         <div class="choices">
             <h1>${t('desk.find.a.song')}</h1>
             <div class="pair">
-                ${button('search',t('desk.title'),'title','large')}
-                ${button('search',t('desk.artist'),'artist','large')}
+                ${button('search',iconLabel('search', t('desk.title')),'title','large')}
+                ${button('search',iconLabel('artist', t('desk.artist')),'artist','large')}
             </div>
             ${button('search',t('desk.keyword.search'),'all','wide')}
-            <p>${t('desk.search.titles.artists.writing.credits.and.tags')}</p>
             <div class="pair">
                 ${button('genres',t('desk.genre'))}
                 ${button('tags',t('desk.tags'))}
@@ -199,15 +209,19 @@ function detail() {
     if (!s) return back();
     const guide=s.guideVocal?.url;
     const versions=versionsFor(s,db.songs);
-    const parent=song(s.originalSongId);
-    if (parent) versions.unshift(parent);
-    page.innerHTML=heading(duration(s.duration),tool('edit',t('desk.edit'),s.id))+
+    const edit = tool('edit', t('desk.edit'), s.id);
+    const link = s.originalSongId || s.originalSong ? '' :
+        button('versionLink', t('song-page.3ad67c9be4d3'), s.id);
+    const parent = song(s.originalSongId);
+    const parentLink = parent ? button('song', esc(parent.title), parent.id) :
+        s.originalSong ? '<span>' + esc(s.originalSong.title) + '</span>' : '';
+    page.innerHTML=heading(duration(s.duration),edit + link)+
         `<section class="detail"><div class="meta"><small>${esc(genreOf(s))}</small>
         <h1>${esc(s.title)}</h1>${s.artist?button('artist',esc(s.artist),personKey(s.artist)):''}
         <p>${esc([s.lyricist,s.composer,s.year].filter(Boolean).join(' / '))}</p>
         <div class="songLinks">
         ${button('preview',t('song-page.2c63c54e2e00'),s.id)}
-        ${versions.map(x=>button('song',esc(x.versionLabel || x.title),x.id)).join('')}${effectiveCues(s).length?button('lyrics',t('desk.lyrics'),s.id):''}
+        ${parentLink}${versions.map(x=>button('song',esc(x.versionLabel || x.title),x.id)).join('')}${effectiveCues(s).length?button('lyrics',t('desk.lyrics'),s.id):''}
         ${db.users.some(u=>u.id!=='guest')?button('favorite',t('room.favorites'),s.id):''}</div></div>
         <div class="reserve"><h2>${t('desk.key')}</h2>
         <div class="tabs">${button('pitch','−','-1')}<b id="pitch">${signed(screen.pitch)}</b>
@@ -217,6 +231,29 @@ function detail() {
         ${button('reserve',t('desk.add.to.queue'),'regular','primary')}
         <div class="tabs">${button('reserve',t('desk.sing.next'),'first')}${button('reserve',t('desk.original.key'),'original')}</div>
         </div></section>`;
+}
+function registerVersion(parentId) {
+    if (!song(parentId)) return;
+    const versions = db.songs.filter(candidate =>
+        candidate.id !== parentId && !candidate.originalSongId && !candidate.originalSong &&
+        !versionsFor(candidate, db.songs).length);
+    if (!versions.length) return toast(t('desk.noVersionCandidate'), false);
+    const choices = versions.map(candidate => '<option value="' + esc(candidate.id) + '">' +
+        esc([candidate.title, candidate.artist].filter(Boolean).join(' / ')) + '</option>').join('');
+    dialog(t('song-page.3ad67c9be4d3'),
+        '<label>' + t('html.9d9204881176') + '<select id="versionSong">' + choices +
+        '</select></label><label>' + t('html.62ee990d01ed') +
+        '<input id="newVersionLabel" maxlength="100"></label>',
+        t('html.866b1f9bf828'), async () => {
+            try {
+                await change('versionLink', {
+                    parentId, childId: $('versionSong').value, label: $('newVersionLabel').value,
+                });
+                detail();
+            } catch (error) {
+                toast(error.message, false);
+            }
+        });
 }
 function reserve(mode) {
     const s=song(screen.id);
@@ -304,11 +341,15 @@ function remote() {
     page.innerHTML=heading(t('desk.remote'),button('fineTune',t('desk.fine.tuning')))+
         `<section class="remote"><div class="mix">${Object.entries(mixers).map(([k,label])=>
             `<div><label for="out-${k}">${label}</label>${button('minus','−',k)}
-            <output id="out-${k}"></output>${button('plus','+',k)}</div>`).join('')}</div>
+            <output id="out-${k}"></output>${button('plus','+',k)}</div>`).join('')}
+            <section class="tabs guide-presets" aria-label="${t('desk.guide.vocal')}">
+                ${[t('desk.off'),t('desk.low'),t('desk.high')].map((label, index) =>
+                    button('guidePreset', label, [0, .18, .65][index])).join('')}
+            </section></div>
         <section class="deck"><strong id="playing"></strong>
         <input id="position" type="range" aria-label="${t('room.seek')}" min="0" step="0.1" disabled>
-        <div class="tabs">${button('command','−10 '+t('desk.s'),'rewind')}${button('command','+10 '+t('desk.s'),'forward')}</div>
-        ${button('command',t('desk.play.pause'),'pause','primary')}
+        <div class="tabs">${button('command',iconLabel('rewind', '−10 ' + t('desk.s')),'rewind')}${button('command',iconLabel('forward', '+10 ' + t('desk.s')),'forward')}</div>
+        ${button('command',iconLabel('play', t('desk.play.pause')),'pause','primary')}
         <div class="pair">${button('confirm',t('desk.restart'),'restart')}${button('lyrics',t('desk.lyrics'))}
         ${button('confirm',t('desk.stop'),'stop','danger')}${button('confirm',t('desk.skip'),'next')}</div>
         <div class="tabs">${button('output',t('desk.speakers'),'speakers')}${button('output',t('desk.headphones'),'headphones')}</div>
@@ -362,6 +403,7 @@ function sync() {
     const results=room.phase==='results' && Boolean(room.resultHistoryId);
     $('session').classList.toggle('show-tools',results);
     text('holdText',room.resultPaused?t('show.resume'):t('show.hold'));
+    $('roomBar').querySelector('[data-value="stop"]').disabled = room.phase === 'idle';
     text('current',now?.title||t('desk.idle'));
     text('clock',duration(room.time));
     text('next',song(room.queue[0]?.songId)?.title||t('desk.no.reservations'));
@@ -386,6 +428,13 @@ function sync() {
         text('out-'+k,off?'—':k==='key'?signed(room.key):Math.round((room.mix?.[k]||0)*100)+'%');
         for (const b of page.querySelectorAll('.mix [data-value="'+k+'"]')) b.disabled=off;
     }
+    for (const preset of page.querySelectorAll('[data-do=guidePreset]')) {
+        const level = room.guideEnabled ? Number(room.mix?.guide || 0) : 0;
+        const active = available.vocal && Math.abs(level - Number(preset.dataset.value)) < .001;
+        preset.disabled = !available.vocal;
+        preset.classList.toggle('active', active);
+        preset.setAttribute('aria-pressed', String(active));
+    }
     for (const b of page.querySelectorAll('[data-do=output]'))
         b.classList.toggle('active',b.dataset.value===(room.playbackEnvironment||'speakers'));
 }
@@ -396,8 +445,14 @@ function render() {
     const name=screen.name;
     page.dataset.screen=name;
     page.scrollTop=0;
-    for (const b of $('roomBar').querySelectorAll('button'))
-        b.classList.toggle('active',b.dataset.do===(['remote','queue','users','scoring'].includes(name)?name:name==='profile'?'users':'home'));
+    const selected = ['remote', 'queue', 'users', 'scoring'].includes(name) ? name :
+        name === 'profile' ? 'users' : 'home';
+    for (const button of $('roomBar').querySelectorAll('button')) {
+        const active = button.dataset.do === selected;
+        button.classList.toggle('active', active);
+        if (active) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+    }
     if (roomPages.draw(screen)) return restorePosition();
     if (name==='home') home();
     else if (name==='search') search();
@@ -433,8 +488,10 @@ document.addEventListener('click',e=>{
         case 'queue': case 'remote': case 'genres': case 'tags':
             if (screen.name!==action) go({name:action});
             break;
-        case 'more': return dialog(t('desk.manage'),'<div class="tools">'+tool('add',t('desk.add.song'))+
-            '<a href="/?touch=studio">'+t('desk.studio.settings')+'</a>'+tool('classic',t('desk.classic.controls'))+'</div>');
+        case 'more': return dialog(t('desk.more'), '<div class="tools">' +
+            tool('add', t('desk.add.song')) + '<a href="/?touch=studio">' +
+            t('desk.studio.settings') + '</a></div>');
+        case 'versionLink': return registerVersion(v);
         case 'history': case 'users': case 'scoring':
             if (screen.name!==action) go({name:action});
             break;
@@ -480,20 +537,30 @@ document.addEventListener('click',e=>{
             return send('mix',{kind:v,value:Math.round(((room.mix?.[v]??1)+(up ? .05:-.05))*100)/100});
         }
         default: return roomPages.action(action,v,b);
+        case 'guidePreset': return send('guideLevel', Number(v));
         case 'command':return send(v);
-        case 'confirm':return dialog(b.textContent,esc(song(room.songId)?.title),t('desk.confirm'),()=>send(v));
+        case 'confirm': {
+            if (v === 'stop' && room.phase === 'idle') return;
+            const current = room.songId;
+            return dialog(b.textContent, esc(song(current)?.title), t('desk.confirm'), () => {
+                if (v !== 'stop' || (current === room.songId && room.phase !== 'idle')) send(v);
+            });
+        }
     }
 });
 modal.oncancel=()=>pending=null;
 document.addEventListener('keydown',e=>{
     if (e.key==='Escape' && !modal.open && !e.isComposing && !e.target.matches('input,select')) back();
 });
-$('roomBar').innerHTML='<strong>SING<span>ROOM</span></strong>'+button('home',t('desk.songs'))+
-    button('queue',t('desk.queue'))+button('remote',t('desk.remote'))+button('scoring',t('desk.scoring'))+
-    button('users',t('desk.users'))+button('more',t('desk.manage'));
+$('roomBar').innerHTML = '<strong class="desk-brand">SING<span>ROOM</span></strong>' +
+    nav('home', 'search', t('desk.songs')) + nav('queue', 'queue', t('desk.queue')) +
+    nav('remote', 'remote', t('desk.remote')) + nav('scoring', 'score', t('desk.scoring')) +
+    nav('users', 'artist', t('desk.users')) + nav('more', 'more', t('desk.more')) +
+    nav('confirm', 'stop', t('desk.stop'), 'stop');
 $('session').innerHTML=button('remote','<small>'+t('desk.now')+'</small><b id="current"></b><time id="clock"></time>')+
     button('queue','<small>'+t('desk.next')+'</small><b id="next"></b>')+
-    button('take',t('show.details'))+button('hold','<span id="holdText"></span>');
+    button('take',t('show.details'))+button('hold','<span id="holdText"></span>') +
+    '<time class="desk-date">' + esc(dateLabel()) + '</time>';
 const roomPages=mountRoomPages({page,button,rows,go,back,render,dialog,current:()=>screen});
 channel.onmessage=async ({data:d})=>{
     if (d.type==='state') {
@@ -510,5 +577,8 @@ channel.onmessage=async ({data:d})=>{
         } catch (err) {toast(err.message,false);}
     }
 };
+for (const id of ['roomBar', 'page', 'session']) $(id).hidden = false;
 render();
+sync();
+document.body.removeAttribute('data-booting');
 channel.postMessage({type:'hello'});

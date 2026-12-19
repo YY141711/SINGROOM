@@ -24,6 +24,15 @@ export class DisplayPitch {
         return this.value;
     }
 }
+function disconnectLink(source, ...connection) {
+    try {
+        source?.disconnect(...connection);
+    } catch (error) {
+        // A shared output can already have released this specific connection.
+        if (error.name !== 'InvalidAccessError') throw error;
+    }
+}
+
 export function echoGraph(ctx, input, settings) {
     let stopped = false;
     const dry = ctx.createGain(),
@@ -51,8 +60,8 @@ export function echoGraph(ctx, input, settings) {
         stop() {
             if (stopped) return;
             stopped = true;
-            input.disconnect(dry);
-            input.disconnect(delay);
+            disconnectLink(input, dry);
+            disconnectLink(input, delay);
             for (const n of [dry, delay, feedback, wet, filter]) n.disconnect();
         },
     };
@@ -186,6 +195,7 @@ export async function openMicrophone(ctx, id, settings, index, onFrame, leak = {
         leak.reference?.connect(capture, 0, 1);
         capture.port.onmessage = ({ data }) => onFrame(data);
         const echo = echoGraph(ctx, input, settings);
+        let stopped = false;
         return {
             index,
             stream,
@@ -203,14 +213,16 @@ export async function openMicrophone(ctx, id, settings, index, onFrame, leak = {
             latency: Number(settings.micLatency?.[index] ?? settings.latency ?? 0),
             settings: stream.getAudioTracks()[0].getSettings(),
             stop() {
-                echo.stop();
+                if (stopped) return;
+                stopped = true;
                 capture.port.onmessage = null;
-                leak.reference?.disconnect(capture, 0, 1);
-                capture.disconnect();
-                low.disconnect();
-                high.disconnect();
-                input.disconnect();
-                stream.getTracks().forEach((t) => t.stop());
+                try {
+                    disconnectLink(leak.reference, capture, 0, 1);
+                    echo.stop();
+                } finally {
+                    for (const node of [capture, low, high, input]) node.disconnect();
+                    for (const track of stream.getTracks()) track.stop();
+                }
             },
         };
     } catch (e) {

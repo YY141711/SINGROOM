@@ -54,7 +54,8 @@ function scoreCard(entry, reference, compact) {
     const caption = '<h3>' + label + '</h3>';
     const opening = '<section class="show-card" data-mic="' + (mic || 0) + '">';
     if (!r.valid || !Number.isFinite(r.score))
-        return opening + caption + insufficient(r) + '</section>';
+        return '<section class="show-card is-missing" data-mic="' + (mic || 0) + '">' +
+            caption + insufficient(r) + '</section>';
     const total = '<div class="show-total">' + caption +
         '<strong data-score="' + r.score.toFixed(2) + '">0.00</strong>' +
         '<small>' + t('users-ui.08dddeac1319') + '</small>' + bonusHTML(r) + '</div>';

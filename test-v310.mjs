@@ -121,14 +121,15 @@ test('Canvas scrubbing follows left hold without a playhead hit object', async (
     svg.onpointermove({ buttons: 0, clientX: 225, clientY: 50 });
     assert.equal(h.ctx.previewTime(), 3);
 });
-test('Home separates search from browsing, duration removes SONG', () => {
+test('The main display has no legacy picker and the controller still has search and browsing', () => {
     const html = fs.readFileSync(new URL('./public/index.html', import.meta.url), 'utf8');
-    assert.ok(html.includes('class="home-history"'));
-    const home = html.slice(html.indexOf('id="selectionDesk"'), html.indexOf('<main>'));
-    assert.match(home, /home-search.*data-search="artist".*data-search="title"/s);
-    assert.match(home, /home-browse.*data-discovery="ranking".*data-discovery="genres".*home-history/s);
-    assert.doesNotMatch(home, /♛|◷/);
-    assert.ok(!html.includes('<p class="section-label">SONG</p>'));
+    const desk = fs.readFileSync(new URL('./public/desk.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(html, /selectionDesk|browsePanel|playConsole|PRIVATE SESSION/);
+    assert.match(desk, /iconLabel\('search', t\('desk.title'\)\)/);
+    assert.match(desk, /iconLabel\('artist', t\('desk.artist'\)\)/);
+    assert.match(desk, /button\('genres'/);
+    assert.match(desk, /button\('history'/);
+    assert.doesNotMatch(html, /<p class="section-label">SONG<\/p>/);
 });
 
 test('Raw musical modulation remains detectable after score smoothing', () => {

@@ -217,61 +217,28 @@ async function verifyStandby(page, song) {
     console.log('Standby checks passed');
 }
 
-async function verifyPhoneSearch(page) {
-    const settings = (await read()).settings;
-    const setLanguage = (language) =>
-        post('/api/change', {
-            action: 'settings',
-            settings: { ...settings, language },
-        });
-    await setLanguage('en');
-    try {
-        await page.setViewportSize({ width: 320, height: 660 });
-        await page.goto(base + '/?touch=classic');
-        await page.waitForSelector('#userCards [data-user-detail]', { state: 'attached' });
-        await page.click('#artistSearchMode');
-        assert.match(await page.innerText('#searchHeading'), /artist/i);
-        assert.equal(await page.innerText('#suggestionHeading'), 'Recommendations');
-        const field = page.locator('#search');
-        await field.fill('歌手');
-        await page.setViewportSize({ width: 320, height: 340 });
-        const check = async () =>
-            page.evaluate(() => {
-                const selectors = ['#search', '#filterButton', '#runSearch', '#recommendationList'];
-                return selectors.map((sel) => {
-                    const el = document.querySelector(sel);
-                    const { left, top, right, bottom, height } = el.getBoundingClientRect();
-                    return [sel, left, top, right, bottom, height];
-                });
-            });
-        await page.waitForFunction(() => innerHeight === 340);
-        const boxes = await check();
-        for (const [, left, top, right, bottom, height] of boxes)
-            assert.ok(
-                left >= 0 && top >= 0 && right <= 320 && bottom <= 340 && height >= 44,
-                JSON.stringify(boxes),
-            );
-        await field.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
-        assert.ok(await field.isVisible());
-        await field.press('Enter');
-        await page.setViewportSize({ width: 320, height: 660 });
-        const artist = page.locator('#library [data-artist]').nth(5);
-        await artist.click();
-        await page.click('#artistBack');
-        assert.ok(await artist.evaluate((el) => document.activeElement === el));
-        await page.click('#searchBack');
-        assert.equal(await field.inputValue(), '歌手');
-    } finally {
-        await setLanguage(settings.language || 'ja');
-    }
-}
-
 async function verifyScreens(page, song) {
     const errors=[];
     page.on('pageerror',err=>errors.push(err.message));
     page.setDefaultTimeout(7000);
-    await page.goto(base);
-    await page.waitForSelector('#idle');
+    let unblock;
+    const loading = new Promise(resolve => { unblock = resolve; });
+    const delay = async route => {
+        await loading;
+        await route.continue();
+    };
+    await page.route('**/api/library', delay);
+    await page.goto(base, { waitUntil: 'commit' });
+    try {
+        await page.waitForSelector('#bootScreen:visible');
+        assert.ok(await page.isHidden('.display-toolbar'));
+        assert.doesNotMatch(await page.locator('body').textContent(), /PRIVATE SESSION/);
+    } finally {
+        unblock();
+    }
+    await page.waitForSelector('#idle:visible');
+    await page.unroute('**/api/library', delay);
+    assert.ok(await page.isHidden('#bootScreen'));
     const stage = page.locator('#stage');
     const shot = async name => {
         if (process.env.SINGROOM_SCREEN_DIR)
@@ -286,6 +253,12 @@ async function verifyScreens(page, song) {
         board.hidden=false;
         const data={title:'夜の街を抜けて空を見上げる',artist:'テスト歌手',notes:[{midi:52},{midi:74}]};
         window.testBoard=count=>{
+            if (count === -1) {
+                board.innerHTML = stageResults(data, '通常採点', [
+                    { mic: 1, result: { valid: false, message: '採点できる歌声が不足しています。' } },
+                ], 0);
+                return;
+            }
             const entries=Array.from({length:count},(_,i)=>({mic:i+1,result:{
                 valid:true,score:87.42+i,range:[48,73],accuracy:95,expression:72,stability:89,
                 rhythm:82,longTone:i===2?null:76,scoops:3,turns:5,falls:4,vibratos:[],
@@ -299,7 +272,7 @@ async function verifyScreens(page, song) {
     await page.emulateMedia({reducedMotion:'reduce'});
     for(const [width,height] of [[1280,800],[960,540],[1920,1080]]) {
         await page.setViewportSize({width,height});
-        for(const count of [0,1,2,4]) {
+        for(const count of [-1,0,1,2,4]) {
             await page.evaluate(n=>window.testBoard(n),count);
             if (width===1280) await shot(String(count));
             const report=await page.evaluate(()=>{
@@ -311,7 +284,7 @@ async function verifyScreens(page, song) {
                 }).map(el=>el.getAttribute('class'));
             });
             assert.deepEqual(report,[],JSON.stringify({width,count,report}));
-            assert.equal(await stage.locator('[data-score]').count(),count);
+            assert.equal(await stage.locator('[data-score]').count(), Math.max(0, count));
         }
     }
     assert.deepEqual(errors,[]);
@@ -347,6 +320,8 @@ async function verifyRoomTools(page, song) {
     await page.reload();
     await open('users');
     await page.click('[data-do=profile][data-value=guest]');
+    assert.equal(await page.locator('.identity [data-do=back]').count(), 0);
+    assert.ok(await page.isVisible('.profile-heading [data-do=back]'));
     assert.equal(await page.locator('[data-value=favorites]').count(),0);
     await page.click('[data-do=back]');
     await page.getByText('Test singer',{exact:true}).click();
@@ -356,6 +331,19 @@ async function verifyRoomTools(page, song) {
     await page.click('#rows [data-do=song]');
     await page.click('[data-do=back]');
     assert.equal(await page.locator('.browse .active').getAttribute('data-value'),'favorites');
+    const alternate = { ...song, id: 'alternate', title: 'Live fixture' };
+    const saveVersion = await post('/api/change', { action: 'song', song: alternate });
+    assert.ok(saveVersion.ok);
+    await page.goto(base + '/?touch=1&view=song&song=' + encodeURIComponent(song.id));
+    await page.click('[data-do=versionLink]');
+    await page.selectOption('#versionSong', alternate.id);
+    await page.fill('#newVersionLabel', 'Live');
+    await page.click('[data-do=apply]');
+    await page.locator('.songLinks [data-value=alternate]').waitFor();
+    await page.locator('.songLinks [data-value=alternate]').click();
+    await page.locator('.songLinks [data-value="' + song.id + '"]').waitFor();
+    await page.route('**/api/ai-scoring/status', route =>
+        route.fulfill({ json: { installed: false, ready: false } }));
     await open('scoring');
     await page.click('[data-do=mode][data-value=ai]');
     await page.waitForFunction(()=>document.querySelector('#modelState')?.textContent.includes('セットアップ'));
@@ -481,7 +469,7 @@ async function verifyController(page, song) {
         }));
         await route.fulfill({ response, json: data });
     });
-    if (process.argv.includes('--desk')) {
+    {
         page.on('pageerror', e => console.error(e.message));
         page.on('console', m => { if(m.type()==='error') console.error(m.text()); });
         for (const [width,height,layout] of [[1024,768,'split'],[768,600,'keys'],[375,812,'native'],[320,640,'native']]) {
@@ -508,7 +496,7 @@ async function verifyController(page, song) {
             assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
         }
         await page.setViewportSize({width:1280,height:800});
-        await page.goto(base+'/?touch=classic&tool=add');
+        await page.goto(base+'/?touch=editor&tool=add');
         await page.waitForSelector('#addDialog[open]');
         const shot = async name=>{
             if(process.env.SINGROOM_SCREEN_DIR) await page.screenshot({path:join(process.env.SINGROOM_SCREEN_DIR,name+'.png')});
@@ -526,139 +514,63 @@ async function verifyController(page, song) {
         await shot('editor311');
         assert.deepEqual(errors,[]);
         console.log('Desk + production OK');
-        return;
     }
-    for (const [width, height] of [
-        [1024, 768],
-        [375, 812],
-    ]) {
-        await page.setViewportSize({ width, height });
-        await page.goto(base + '/?touch=classic');
 
-        await page.click('#songSearchMode');
-        if (process.env.SINGROOM_SCREEN_DIR)
-            await page.screenshot({ path: join(process.env.SINGROOM_SCREEN_DIR, 'search' + width + '.png') });
-        assert.ok(await page.locator('#recommendationList').evaluate((e) => e.clientHeight > 250));
-        if (width >= 768) {
-            await page.click('#letterBoard [data-char="か"]');
-            await page.click('#letterBoard [data-kbd="voiced"]');
-            assert.equal(await page.inputValue('#search'), 'が');
-            await page.click('#letterBoard [data-kbd="clear"]');
-            await page.click('#letterBoard [data-kbd="mode"]');
-            await page.click('#letterBoard [data-char="A"]');
-            assert.equal(await page.inputValue('#search'), 'A');
-            await page.click('#letterBoard [data-kbd="mode"]');
-        }
-        await page.fill('#search', '夏');
-        if (width >= 768) await page.click('#letterBoard [data-kbd="search"]');
-        else await page.press('#search', 'Enter');
-        const item = page.locator('#library [data-song]').nth(18);
-        await item.click();
-        const reserve = page.locator('#detailReserveOriginal');
-        await reserve.waitFor();
-        if (process.env.SINGROOM_SCREEN_DIR)
-            await page.screenshot({ path: join(process.env.SINGROOM_SCREEN_DIR, 'detail' + width + '.png') });
-        assert.ok(await reserve.evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight));
-        await page.click('#songBack');
-        assert.ok(
-            await item.evaluate((e) => document.activeElement === e && e.parentNode.scrollTop > 0),
-            'return to selected song',
-        );
-        await page.click('#searchBack');
-        await page.fill('#search', 'missing-song');
-        await page.press('#search', 'Enter');
-        await page.click('#library [data-clear-search]');
-        assert.equal(await page.locator('#library [data-song]').count(), 42);
-        await page.click('#roomBar [data-view=remote]');
-        if (process.env.SINGROOM_SCREEN_DIR)
-            await page.screenshot({ path: join(process.env.SINGROOM_SCREEN_DIR, 'remote' + width + '.png') });
-        if (width === 375) {
-            await page.click('[data-remote-tab=mix]');
-            assert.ok(await page.isVisible('.console-mixer'));
-            await page.click('[data-remote-tab=transport]');
-            assert.ok(!(await page.isVisible('.console-mixer')));
-        }
-        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    }
-    // 実際のイベント配信と主画面のコマンド処理を使い、自動再生だけを止める。
-    if (await page.isVisible('#roomMore')) await page.click('#roomMore');
-    await page.click('#usersButton');
-    await page.click('[data-user-detail="guest"]');
-    assert.equal(await page.locator('.profile-view-buttons button').count(), 1);
-    await page.click('#userDetailBack');
-    await page.click('[data-user-detail="listener"]');
-    assert.equal(
-        await page.getAttribute('[data-profile-view="recommendations"]', 'aria-pressed'),
-        'true',
-    );
-    await page.click('[data-profile-view="history"]');
-    const profileRow = page.locator('#profileHistoryList button').nth(12);
-    await profileRow.scrollIntoViewIfNeeded();
-    const profileTop = await page.locator('#profileHistoryList').evaluate((el) => el.scrollTop);
-    assert.ok(profileTop > 0);
-    await profileRow.click();
-    await page.click('#songBack');
-    await page.waitForFunction(() => document.activeElement?.dataset.profileSong === 'song12');
-    assert.equal(
-        await page.locator('#profileHistoryList').evaluate((el) => el.scrollTop),
-        profileTop,
-    );
-    await page.click('#roomBar [data-view=home]');
-    await page.click('#selectionDesk .home-history');
-    await page.click('[data-history-song="song13"]');
-    await page.click('#songBack');
-    await page.waitForFunction(() => document.activeElement?.dataset.historySong === 'song13');
-    await verifyPhoneSearch(page);
+    // Both controller sessions must observe the current queue before changing its order.
     await page.context().unroute('**/api/library');
-    await page.reload();
-    const stagePage = await page.context().newPage();
+    const stage = await page.context().newPage();
     const other = await page.context().newPage();
-    for (const tab of [stagePage, other]) {
-        tab.setDefaultTimeout(6000);
-        tab.on('pageerror', (error) => errors.push(error.message));
+    try {
+        await stage.goto(base);
+        await stage.waitForSelector('#idle');
+        await stage.evaluate(async () => {
+            const { Player } = await import('/player.js');
+            Player.prototype.next = async () => {};
+        });
+        await page.goto(base + '/?touch=1&view=queue');
+        await other.goto(base + '/?touch=1&view=queue');
+        await page.goto(base + '/?touch=classic&tool=history');
+        assert.equal(new URL(page.url()).searchParams.get('view'), 'history');
+        await page.waitForSelector('#page h1');
+        assert.equal(await page.locator('#browsePanel').count(), 0);
+        await page.click('#roomBar [data-do=queue]');
+        for (let i = 0; i < 3; i++) {
+            await page.evaluate(async songId => {
+                const { channel } = await import('/shared.js');
+                await channel.send({ type: 'command', cmd: 'queue', value: { songId } });
+            }, song.id);
+            await other.locator('.queued').nth(i).waitFor();
+        }
+        const removes = '[data-do=remove]';
+        const third = await other.locator(removes).nth(2).getAttribute('data-value');
+        await page.locator('[data-do=down]').first().click();
+        await other.locator('[data-do=down]').nth(1).click();
+        await other.click('[data-do=apply]');
+        await page.waitForFunction(id =>
+            document.querySelectorAll('.queued [data-do=remove]')[1]?.dataset.value === id,
+        third);
+        await page.click('[data-do=apply]');
+        await page.waitForFunction(id =>
+            document.querySelectorAll('.queued [data-do=remove]')[1]?.dataset.value === id,
+        third);
+        await other.locator(removes).first().click();
+        await other.click('[data-do=apply]');
+        await page.waitForFunction(() => document.querySelectorAll('.queued').length === 2);
+    } finally {
+        await stage.close();
+        await other.close();
     }
-    await stagePage.goto(base);
-    await stagePage.evaluate(async () => {
-        const { Player } = await import('/player.js');
-        Player.prototype.next = async () => {};
-    });
-    await other.goto(base + '/?touch=classic');
-    for (const tab of [page, other]) await tab.click('#roomBar [data-view=queue]');
-    for (let i = 0; i < 3; i++) {
-        await page.evaluate(async (songId) => {
-            const { channel } = await import('/shared.js');
-            channel.postMessage({ type: 'command', cmd: 'queue', value: { songId } });
-        }, song.id);
-        await other.locator('#queue .queue-item').nth(i).waitFor();
-    }
-    const down = '#queue [data-delta="1"]';
-    const third = await other.locator('#queue [data-remove]').nth(2).getAttribute('data-remove');
-    await page.locator(down).first().click();
-    await other.locator(down).nth(1).click();
-    await other.click('#actionConfirmYes');
-    await page.waitForSelector('#actionConfirmDialog', { state: 'hidden' });
-    assert.equal(
-        await page.locator('#queue [data-remove]').nth(1).getAttribute('data-remove'),
-        third,
-    );
-    assert.ok(await page.locator('#queue button:focus').count());
-    for (const tab of [page, other]) await tab.locator('#queue [data-remove]').first().click();
-    await other.click('#queueCancelConfirm');
-    await page.waitForSelector('#queueCancelDialog', { state: 'hidden' });
-    assert.equal(await page.locator('#queue .queue-item').count(), 2);
-    await other.close();
-    await stagePage.close();
     assert.deepEqual(errors, []);
-    console.log('Controller checks passed');
+    console.log('PASS current controller, legacy redirect and queue conflict protection');
 }
 
 async function verifyLongEditor(page, song) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.setDefaultTimeout(20000);
-    await page.goto(base + '/?touch=classic');
-    await page.evaluate(async (id) => (await import('/song-page.js')).openSongPage(id), song.id);
-    await page.click('#detailEdit');
+    await page.goto(base + '/?touch=1&view=song&song=' + encodeURIComponent(song.id));
+    await page.click('a[href*="touch=editor&tool=edit"]');
+    await page.waitForSelector('#addDialog[open]');
     await page.click('.preview-editor-entry');
     await page.waitForSelector('#timelineDialog[open]');
     await page.waitForFunction(() => document.querySelector('#timelineAudio').duration >= 600);
@@ -779,10 +691,7 @@ async function verifyAlignmentWorkspace(page) {
 }
 async function verifyEditor(page, song, replay) {
     page.setDefaultTimeout(10000);
-    await page.goto(base + '/?touch=classic');
-    if (await page.isVisible('#roomMore')) await page.click('#roomMore');
-    await page.waitForSelector('#touchSettings');
-    await page.click('#touchSettings');
+    await page.goto(base + '/?touch=studio');
     await page.waitForSelector('#settingsDialog[open] .settings-topbar');
     assert.ok(
         await page
@@ -790,8 +699,9 @@ async function verifyEditor(page, song, replay) {
             .evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
     );
     await page.click('#settingsDialog .menu-back');
-    await page.evaluate(async (id) => (await import('/song-page.js')).openSongPage(id), song.id);
-    await page.click('#detailEdit');
+    await page.goto(base + '/?touch=1&view=song&song=' + encodeURIComponent(song.id));
+    await page.click('a[href*="touch=editor&tool=edit"]');
+    await page.waitForSelector('#addDialog[open]');
     const title = page.locator('#songForm [name=title]');
     await title.fill('Edited fixture');
     await page.waitForSelector('#addDialog .editor-unsaved:visible');
@@ -941,11 +851,9 @@ async function verifyEditor(page, song, replay) {
         }
         assert.equal(saved.scoreSource.trackIndex, 1);
     }
-    await page.reload();
-    if (await page.isVisible('#roomMore')) await page.click('#roomMore');
-    await page.waitForSelector('#touchSettings');
-    await page.evaluate(async (id) => (await import('/song-page.js')).openSongPage(id), saved.id);
-    await page.click('#detailEdit');
+    await page.goto(base + '/?touch=1&view=song&song=' + encodeURIComponent(saved.id));
+    await page.click('a[href*="touch=editor&tool=edit"]');
+    await page.waitForSelector('#addDialog[open]');
     assert.equal(await title.inputValue(), saved.title);
     await title.fill('discard');
     await page.click('#addDialog .menu-back');
@@ -968,7 +876,7 @@ stage: try {
         settings: {
             ...(longEditor ? { language: 'en' } : {}),
             firstRunPending: false,
-            seenReleaseVersion: '3.12.0',
+            seenReleaseVersion: (await (await fetch(base + '/api/version')).json()).version,
             scoring: !stageCheck && !migration,
             experimentalCenteredPitch: process.argv.includes('--centered'),
             autoMicLatency: process.argv.includes('--auto-delay'),
@@ -1426,7 +1334,14 @@ stage: try {
         await touch.reload();
         await touch.locator('[data-do=history]').click();
         await touch.locator('#rows').getByText(song.title, { exact: true }).waitFor();
-        console.log('PASS result details, hold, resume and history after reload');
+        await touch.click('.history-score');
+        await touch.waitForSelector('.history-take');
+        await touch.click('#roomBar [data-value=stop]');
+        await touch.click('[data-do=apply]');
+        await page.waitForSelector('#idle:visible');
+        assert.doesNotMatch(await page.locator('#toast').innerText(), /AudioNode|disconnect/i);
+        await touch.waitForSelector('#roomBar [data-value=stop]:disabled');
+        console.log('PASS result history and stopping after microphone cleanup');
     }
     if (process.argv.includes('--ai') && !skip) {
         const breakdown = await page.locator('#stageResult .ai-breakdown').allTextContents();

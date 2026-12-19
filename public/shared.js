@@ -67,6 +67,7 @@ if (pairing) {
         message.id = 'pairingError';
         message.setAttribute('role', 'alert');
         message.textContent = uiText('pairing.failed');
+        document.body.removeAttribute('data-booting');
         document.body.replaceChildren(message);
         retryOnScan();
         throw error;
@@ -121,6 +122,7 @@ try {
     const message = document.createElement('p');
     message.textContent = e.message + uiText('shared.7def62ba4765');
     message.style.cssText = 'padding:40px;font-size:24px';
+    document.body.removeAttribute('data-booting');
     document.body.replaceChildren(message);
     retryOnScan();
     throw e;
