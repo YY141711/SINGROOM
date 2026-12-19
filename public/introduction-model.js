@@ -12,6 +12,7 @@ export const WALKTHROUGH = [
     [uiText('introduction-model.68d35c5d9af8'), uiText('introduction-model.fac3df357608')],
 ];
 export const RELEASE_NOTES = [
+    [uiText('release.380.title'), uiText('release.380.description')],
     [uiText('release.370.title'), uiText('release.370.description')],
     [uiText('release.360.title'), uiText('release.360.description')],
     [uiText('release.350.title'), uiText('release.350.description')],

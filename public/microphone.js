@@ -2,6 +2,9 @@ import { t as uiText } from './i18n.js';
 // SPDX-License-Identifier: GPL-3.0-only
 import { pitch, scoringPitch } from './engine.js';
 import { scorableReference, VoiceOnsets } from './scoring-policy.js';
+import { analyzeCenteredPitch } from './centered-pitch.js';
+import { rejectAccompanimentPitch } from './accompaniment-pitch.js';
+import { checkNoisePitch } from './noise-pitch.js';
 const loaded = new WeakMap();
 // Smooth only the display. Raw pitch remains available for vibrato and range analysis.
 export class DisplayPitch {
@@ -137,7 +140,7 @@ export function captureSongTime(
             tempo
     );
 }
-export async function openMicrophone(ctx, id, settings, index, onFrame) {
+export async function openMicrophone(ctx, id, settings, index, onFrame, leak = {}) {
     if (!loaded.has(ctx)) loaded.set(ctx, ctx.audioWorklet.addModule('mic-capture-worklet.js'));
     await loaded.get(ctx);
     let expired = false,
@@ -169,7 +172,10 @@ export async function openMicrophone(ctx, id, settings, index, onFrame) {
         const input = ctx.createMediaStreamSource(stream),
             high = ctx.createBiquadFilter(),
             low = ctx.createBiquadFilter(),
-            capture = new AudioWorkletNode(ctx, 'mic-capture');
+            capture = new AudioWorkletNode(ctx, 'mic-capture', {
+                numberOfInputs: leak.reference ? 2 : 1,
+                processorOptions: { leakMeasurement: leak.measurement === true },
+            });
         high.type = 'highpass';
         high.frequency.value = 35;
         high.Q.value = 0.707;
@@ -177,6 +183,7 @@ export async function openMicrophone(ctx, id, settings, index, onFrame) {
         low.frequency.value = 4500;
         low.Q.value = 0.707;
         input.connect(high).connect(low).connect(capture).connect(ctx.destination);
+        leak.reference?.connect(capture, 0, 1);
         capture.port.onmessage = ({ data }) => onFrame(data);
         const echo = echoGraph(ctx, input, settings);
         return {
@@ -193,11 +200,12 @@ export async function openMicrophone(ctx, id, settings, index, onFrame) {
             activity: new VoiceOnsets(),
             processing: { count: 0, totalMs: 0, maxMs: 0 },
             last: null,
-            latency: Number(settings.micLatency?.[index] ?? settings.latency ?? 100),
+            latency: Number(settings.micLatency?.[index] ?? settings.latency ?? 0),
             settings: stream.getAudioTracks()[0].getSettings(),
             stop() {
                 echo.stop();
                 capture.port.onmessage = null;
+                leak.reference?.disconnect(capture, 0, 1);
                 capture.disconnect();
                 low.disconnect();
                 high.disconnect();
@@ -210,17 +218,38 @@ export async function openMicrophone(ctx, id, settings, index, onFrame) {
         throw e;
     }
 }
-export function analyzeMicrophone(m, samples, rate, settings, target = null) {
+export function analyzeMicrophone(
+    m,
+    samples,
+    rate,
+    settings,
+    target = null,
+    centered = settings.experimentalCenteredPitch === true,
+    echoReference = null,
+) {
     const started = performance.now();
     const gate = Number(settings.gate) || 0.015;
-    const active = m.tracker.last !== null && m.tracker.misses < 2;
-    const raw = pitch(samples, rate, active ? gate * 0.65 : gate, target);
-    const result = m.tracker.update(raw, target, gate * 0.65);
+    const screenNoise = settings.noiseSuppression === true && !echoReference && !m.leakProfile;
+    let result;
+    if (centered) {
+        result = analyzeCenteredPitch(m, samples, rate, gate, target, echoReference, screenNoise);
+    } else {
+        const active = m.tracker.last !== null && m.tracker.misses < 2;
+        const raw = pitch(samples, rate, active ? gate * 0.65 : gate, target);
+        result = m.tracker.update(
+            screenNoise
+                ? checkNoisePitch(raw, samples, rate, active ? gate * 0.65 : gate)
+                : rejectAccompanimentPitch(raw, samples, echoReference, rate),
+            target,
+            gate * 0.65,
+        );
+    }
     if (m.processing) {
         const elapsed = performance.now() - started;
         m.processing.count++;
         m.processing.totalMs += elapsed;
         m.processing.maxMs = Math.max(elapsed, m.processing.maxMs);
     }
+    if (screenNoise) result.noisePitchScreened = true;
     return result;
 }

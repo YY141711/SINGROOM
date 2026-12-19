@@ -22,11 +22,12 @@ function raiseToast() {
         (dialogs.at(-1) || document.fullscreenElement || document.body).append(el);
     }
 }
-export function toast(message, relay = true) {
+export function toast(message, relay = true, kind = '') {
     message = userMessage(message);
     if (relay && new URLSearchParams(location.search).has('touch'))
         channel.postMessage({ type: 'notice', message });
     const el = $('toast');
+    el.dataset.kind = kind;
     el.textContent = message;
     el.style.display = 'block';
     raiseToast();
@@ -43,14 +44,31 @@ new MutationObserver((records) => {
     )
         raiseToast();
 }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
-const pairing = new URLSearchParams(location.hash.slice(1)).get('pair');
-if (pairing) {
-    await api('/api/pair', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: pairing }),
+// A second scan can change only the fragment. The browser then keeps the failed page.
+const pairingCode = () => new URLSearchParams(location.hash.slice(1)).get('pair');
+function retryOnScan() {
+    window.addEventListener('hashchange', () => {
+        if (pairingCode()) location.reload();
     });
+}
+const pairing = pairingCode();
+if (pairing) {
     history.replaceState(null, '', location.pathname + location.search);
+    try {
+        await api('/api/pair', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: pairing }),
+        });
+    } catch (error) {
+        const message = document.createElement('p');
+        message.id = 'pairingError';
+        message.setAttribute('role', 'alert');
+        message.textContent = uiText('pairing.failed');
+        document.body.replaceChildren(message);
+        retryOnScan();
+        throw error;
+    }
 }
 const client = crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now();
 const events = new EventSource('/api/events?client=' + client);
@@ -99,6 +117,7 @@ try {
     message.textContent = e.message + uiText('shared.7def62ba4765');
     message.style.cssText = 'padding:40px;font-size:24px';
     document.body.replaceChildren(message);
+    retryOnScan();
     throw e;
 }
 export async function reload() {

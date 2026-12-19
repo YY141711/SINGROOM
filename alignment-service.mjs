@@ -71,6 +71,11 @@ function validate(d) {
         throw Error('confidenceのしきい値は0〜1です');
     if (d.melody_engine !== undefined && !['torchcrepe', 'pesto'].includes(d.melody_engine))
         throw Error('メロディの解析方式を確認してください');
+    if (
+        d.melody_boundaries !== undefined &&
+        !['standard', 'experimental'].includes(d.melody_boundaries)
+    )
+        throw Error('メロディの音符の分け方を確認してください');
     if (d.input_mode !== undefined && !['separate', 'vocal', 'original'].includes(d.input_mode))
         throw Error('メロディの解析音源を確認してください');
     if (
@@ -106,6 +111,9 @@ function validate(d) {
         device: d.device,
         threshold: d.threshold,
         melody_engine: d.melody_engine || 'torchcrepe',
+        ...(d.operation === 'melody' && d.melody_boundaries === 'experimental'
+            ? { melody_boundaries: 'experimental' }
+            : {}),
         input_mode: d.input_mode || 'separate',
         analysis_range: d.analysis_range
             ? { start: d.analysis_range.start, end: d.analysis_range.end }

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { inspectRelease, applyRelease, restoreRelease } from './update-package.mjs';
+import { inspectRelease, applyRelease, restoreRelease, completeUpdate } from './update-package.mjs';
 import { userRootFor, prepareUserData } from './data-store.mjs';
 import { reopenApplication } from './update-windows.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -81,14 +81,15 @@ export async function runUpdate(
         }
         throw Error('更新後のSINGROOMに接続できません。起動ログ: ' + log);
     };
-    let applied = false,
+    let restarted = false,
+        applied = false,
         stopped = false;
     try {
         await wait();
         stopped = true;
         const release = await inspectRelease(config.stage);
         if (release.manifest.version !== config.version) throw Error('更新情報が変わっています');
-        await applyRelease(release, config.install, backup);
+        await applyRelease(release, config.install, backup, { protectRestart: true });
         applied = true;
         write({ state: 'migrating', version: config.version });
         prepareUserData(root, {
@@ -97,6 +98,9 @@ export async function runUpdate(
         });
         write({ state: 'restarting', version: config.version });
         await restart(config.version);
+        restarted = true;
+        completeUpdate(config.install, backup);
+        applied = false;
         write({ state: 'success', version: config.version });
         if (config.reopenWindow === true)
             try {
@@ -108,9 +112,20 @@ export async function runUpdate(
                 write({ state: 'success', version: config.version, warning: e.message });
             }
     } catch (e) {
-        fs.writeFileSync(path.join(config.job, 'error.txt'), e.stack || e.message);
         try {
-            if (applied) restoreRelease(config.install, backup);
+            fs.writeFileSync(path.join(config.job, 'error.txt'), e.stack || e.message);
+        } catch (logError) {
+            console.error(logError.message);
+        }
+        // Never replace files under a live server or start a duplicate after a status write error.
+        if (restarted) throw e;
+        try {
+            if (applied) {
+                restoreRelease(config.install, backup);
+                completeUpdate(config.install, backup);
+            }
+            if (fs.existsSync(path.join(config.install, '.singroom-update', 'pending.json')))
+                throw Error('復元が完了していません。start.cmd から再試行してください。');
             write({ state: 'error', error: e.message, restored: stopped });
             if (stopped) await restart();
         } catch (restoreError) {

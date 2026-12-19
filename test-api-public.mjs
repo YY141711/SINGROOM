@@ -88,7 +88,26 @@ test('Fresh server accepts local data, blocks acquisition, persists split data a
         const page = await fetch(base);
         assert.equal(page.status, 200);
         assert.ok(page.headers.get('content-security-policy').includes("frame-src 'none'"));
-        assert.equal((await call('/api/library')).data.songs.length, 0);
+        const initial = (await call('/api/library')).data;
+        assert.equal(initial.songs.length, 0);
+        assert.equal(initial.settings.experimentalCenteredPitch, false);
+        assert.equal(initial.settings.accompanimentLeakEnabled, false);
+        assert.equal(initial.settings.playbackEnvironment, 'speakers');
+        const rejectedEnvironment = await call('/api/change', {
+            action: 'settings',
+            settings: { playbackEnvironment: 'unknown' },
+        });
+        assert.equal(rejectedEnvironment.status, 400);
+        const invalidSetting = await call('/api/change', {
+            action: 'settings',
+            settings: { experimentalCenteredPitch: 'true' },
+        });
+        assert.equal(invalidSetting.status, 400);
+        const enabled = await call('/api/change', {
+            action: 'settings',
+            settings: { experimentalCenteredPitch: true },
+        });
+        assert.equal(enabled.status, 200);
         for (const url of ['/api/lyrics', '/api/provider', '/api/krk/export'])
             assert.equal((await call(url)).status, 410);
         const uploaded = await fetch(base + '/api/upload?name=synthetic.wav', {
@@ -171,6 +190,7 @@ test('Fresh server accepts local data, blocks acquisition, persists split data a
         await stop();
         await launch();
         const restored = (await call('/api/library')).data;
+        assert.equal(restored.settings.experimentalCenteredPitch, true);
         assert.deepEqual(restored.recentTags, ['あとから使用', '新タグ', 'テストタグ']);
         assert.equal(restored.songs[0].cues[0].text, '検証');
         assert.equal(restored.songs[0].notes[0].lyric, 'aが');

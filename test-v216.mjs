@@ -49,8 +49,9 @@ test('Mismatch colors stay in each microphone palette and become darker with err
         assert.ok(values[0] > values[1] && values[1] > values[2]);
     }
 });
-test('Results omit absent technique axis and highlight vocal range on piano', () => {
-    assert.equal(resultAxes({ longTone: null, technique: null }).length, 4);
+test('Results keep the unmeasured technique axis and highlight vocal range on piano', () => {
+    assert.equal(resultAxes({ longTone: null, technique: null }).length, 5);
+    assert.equal(resultAxes({ longTone: null, technique: null })[4][1], null);
     assert.equal(resultAxes({ longTone: 80 }).length, 5);
     const html = rangePiano([60, 62]);
     assert.match(html, /data-midi="60"[^>]*in-range/);

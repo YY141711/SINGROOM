@@ -1,0 +1,186 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Dimensions follow the stage, including windowed playback. */
+#stage {
+    container-type: size;
+    --stage-accent: #66d9cc;
+    --stage-muted: #c3ceda;
+}
+#stage #idle:not([hidden]) {
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 2.5cqh;
+    background: #10161e;
+    color: #fafcfe;
+}
+#stage #idle .orb {
+    width: 13cqh;
+    height: 13cqh;
+    font-size: 8cqh;
+    background: #1d373b;
+    color: var(--stage-accent);
+    box-shadow: none;
+}
+#stage #idle h1 {
+    margin: 0;
+    font-size: min(6cqw, 10cqh);
+    letter-spacing: 0.09em;
+}
+#stage #idle p {
+    margin: 0;
+    font-size: min(2.4cqw, 4cqh);
+    color: var(--stage-muted);
+}
+#stage #lineupCard:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 5fr 12fr 8fr 11fr 55fr;
+    padding: 6cqh 7cqw;
+    text-shadow: none;
+    background: #10161e;
+    align-items: center;
+    text-align: left;
+}
+#stage #lineupCard :is(p, h2, h3, ol) {
+    margin: 0;
+    padding: 0;
+    line-height: 1.2;
+}
+#stage #lineupCard .section-label {
+    color: var(--stage-accent);
+    font-size: min(2cqw, 3.5cqh);
+    display: block;
+}
+#stage #lineupTitle {
+    font-size: min(4.4cqw, 8cqh);
+}
+#stage #lineupArtist {
+    font-size: min(2.7cqw, 5cqh);
+    color: var(--stage-muted);
+}
+#stage #lineupCard h3 {
+    font-size: min(2.1cqw, 3.8cqh);
+    color: var(--stage-accent);
+    align-self: end;
+    padding-bottom: 1.5cqh;
+}
+#stage #lineupList {
+    align-self: stretch;
+    display: grid;
+    grid-template-rows: repeat(5, 1fr);
+    counter-reset: position;
+    min-height: 0;
+}
+#stage #lineupList li {
+    counter-increment: position;
+    display: grid;
+    grid-template-columns: 5ch minmax(0, 1fr) minmax(0, 32%);
+    align-items: center;
+    gap: 1cqw;
+    border-top: 1px solid #344250;
+    font-size: min(2.5cqw, 4.5cqh);
+    font-weight: 600;
+}
+#stage #lineupList li::before {
+    content: counter(position, decimal-leading-zero);
+    color: var(--stage-accent);
+    font-variant-numeric: tabular-nums;
+}
+#stage #lineupList li:not(:has(span)) {
+    display: flex;
+    color: var(--stage-muted);
+    font-weight: 400;
+}
+#stage #lineupList li:not(:has(span))::before {
+    content: none;
+}
+#stage #lineupList small {
+    margin: 0;
+    color: var(--stage-muted);
+    font-size: 0.83em;
+    font-weight: 400;
+}
+#stage :is(#lineupTitle, #lineupArtist, #lineupList span, #lineupList small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#stage #titleCard > div {
+    max-width: 84cqw;
+}
+#stage #titleCard h1 {
+    font-size: min(5.6cqw, 9cqh);
+    margin: 0 auto 2cqh;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+}
+#stage #cardArtist {
+    font-size: min(3cqw, 5cqh);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+#stage #cardAuthors {
+    max-width: 86cqw;
+    line-height: 1.35;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    font-size: min(2cqw, 3.5cqh);
+}
+#stage #stageControlNotice.compact-pause {
+    top: 4cqh;
+    right: 3cqw;
+    left: auto;
+    transform: none;
+    padding: 1cqh 1cqw;
+    font-size: min(2.3cqw, 4cqh);
+    color: #fff;
+    background: #10161ef2;
+}
+body:not(.touch-mode) #toast[data-kind='reservation'] {
+    background: #20423f;
+    color: #f4fffe;
+    border: 1px solid #66d9cc;
+    top: 1vh;
+    max-width: 86vw;
+    font-size: min(2.1vw, 3.4vh);
+    line-height: 1.25;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    padding: 0.8vh 1.5vw;
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+/* 字幕のある範囲だけを暗くし、未使用の行や間奏の上下には帯を出さない。 */
+#stage #rollingLyrics .rolling-line:not(:empty):not(.interlude-line),
+#stage #rollingLyrics .interlude-line .rolling-word {
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+    position: relative;
+    isolation: isolate;
+}
+#stage #rollingLyrics .rolling-line:not(:empty):not(.interlude-line)::before,
+#stage #rollingLyrics .interlude-line .rolling-word::before {
+    content: '';
+    position: absolute;
+    inset: 0 -0.24em 0.12em;
+    pointer-events: none;
+    z-index: -1;
+    background: rgb(5 10 17 / 64%);
+    border-radius: 0.12em;
+}
+#stage #rollingLyrics .rolling-word :is(.rolling-base, .rolling-sung) {
+    -webkit-text-stroke-width: clamp(2px, 0.09em, 8px);
+}
+#stage #rollingLyrics .rolling-word rt {
+    -webkit-text-stroke-width: 0.09em;
+    paint-order: stroke fill;
+}

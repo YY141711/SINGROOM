@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { renderStaticHtml } from './public/i18n-html.js';
 import { scoringPolicy } from './public/scoring-policy.js';
+import { validLeakProfile } from './public/accompaniment-leak.js';
 import { languages, localeFor } from './languages.mjs';
 import { parseUstx } from './local-formats.mjs';
 import { prepareUserData, readLibrary, writeLibrary } from './data-store.mjs';
@@ -34,10 +35,13 @@ const initial = {
     songs: [],
     settings: {
         firstRunPending: true,
-        latency: 100,
+        latency: 0,
         gate: 0.015,
         volume: 0.8,
         scoring: false,
+        experimentalCenteredPitch: false,
+        accompanimentLeakEnabled: false,
+        playbackEnvironment: 'speakers',
         mic: '',
         layoutMode: 'dual',
         lyricFont: 'Yu Gothic',
@@ -304,6 +308,23 @@ const server = http.createServer(async (req, res) => {
             } else if (d.action === 'deleteSong')
                 lib.songs = lib.songs.filter((s) => s.id !== d.id);
             else if (d.action === 'settings') {
+                if (
+                    d.settings.accompanimentLeakEnabled !== undefined &&
+                    typeof d.settings.accompanimentLeakEnabled !== 'boolean'
+                )
+                    throw Error('伴奏漏れ補正の設定を確認してください');
+                if (
+                    d.settings.playbackEnvironment !== undefined &&
+                    !['speakers', 'headphones'].includes(d.settings.playbackEnvironment)
+                )
+                    throw Error('再生環境を確認してください');
+                if (d.settings.accompanimentLeakProfiles !== undefined)
+                    throw Error('伴奏漏れの測定結果を確認してください');
+                if (
+                    d.settings.experimentalCenteredPitch !== undefined &&
+                    typeof d.settings.experimentalCenteredPitch !== 'boolean'
+                )
+                    throw Error('試験用の小声検出にはオンまたはオフを指定してください');
                 if (d.settings.scoringPolicy !== undefined)
                     d.settings.scoringPolicy = scoringPolicy(d.settings.scoringPolicy);
                 const check = (url) => {
@@ -313,6 +334,18 @@ const server = http.createServer(async (req, res) => {
                     if (d.settings[key] !== undefined) check(d.settings[key]);
                 for (const t of d.settings.standbyBgms || []) check(t.url);
                 lib.settings = { ...lib.settings, ...d.settings };
+            } else if (d.action === 'leakProfile') {
+                if (
+                    !localRequest(req) ||
+                    (d.profile !== null && !validLeakProfile(d.profile)) ||
+                    (d.profile === null && (typeof d.key !== 'string' || d.key.length > 1600))
+                )
+                    throw Error('このPCで測った有効な測定結果が必要です');
+                const key = d.profile?.key ?? d.key;
+                lib.settings.accompanimentLeakProfiles = [
+                    ...(d.profile ? [d.profile] : []),
+                    ...(lib.settings.accompanimentLeakProfiles || []).filter((p) => p?.key !== key),
+                ].slice(0, 12);
             } else if (d.action === 'history') {
                 if (!d.entry?.songId || !d.entry.id) throw Error('履歴が不正です');
                 if (!lib.history.some((h) => h.id === d.entry.id)) {

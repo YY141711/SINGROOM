@@ -15,10 +15,12 @@ SINGROOM-v2.12.zipを丸ごと展開し、直下のstart.cmdを起動。直下�
 旧環境には新しい更新UIがないため、別ソフトSINGROOM-Migration-v2.12.zipを使用します。
 
 1. 旧環境を閉じて終了を待つ。
-2. SINGROOM-Portable/SINGROOMフォルダ全体をZIP化。data/library.json、media、素材、runtime/python、models等を含める。
+2. SINGROOM-Portable/SINGROOMフォルダ全体をZIP化。data/library.json、media、素材、runtime/python、models等を含める。曲別保存の環境では、library.json と同じ保存元の Songs フォルダも必ず含める。
 3. 移行ツールを展開し、migrate.cmdを起動。
 4. 旧ZIP、新しい共通配布ZIP、出力先の親フォルダを指定。
 5. 新しく作られた環境で曲・ユーザー・履歴・素材を確認し、start.cmdを起動。
+
+開発版では、曲別保存の曲に必要な4ファイルを移行先作成前に検査します。Songs の不足が表示された場合は元の環境で該当曲のフォルダを確認し、元のデータ一式からZIPを作り直してください。過去に配布した移行ツールにはこの修正は含まれません。
 
 旧ZIPを上書き・削除しません。出力先が既にある場合も上書きしません。結果はapp/data/migration-report.json。外部絶対パスのファイルはZIPに含まれないため別途移す必要があります。Python・モデル・解析キャッシュは保持しますが、依存やGPUドライバーの互換性は設定から確認してください。
 

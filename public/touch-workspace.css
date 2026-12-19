@@ -1,0 +1,841 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The controller palette stops at the editor and stage boundaries. */
+.remote-switch {
+    display: none;
+}
+body.touch-mode {
+    --room-bg: #11151a;
+    --room-surface: #191e24;
+    --room-control: #262e36;
+    --room-accent: #66d9cc;
+    --room-selected: #20423f;
+    --room-muted: #aebbc5;
+    --room-top: 110px;
+    background: var(--room-bg);
+    color: #e1e7ec;
+}
+body.touch-mode > header {
+    background: var(--room-bg);
+    height: 44px;
+    min-height: 44px;
+    padding: 0 3%;
+}
+body.touch-mode .logo span {
+    color: var(--room-accent);
+}
+body.touch-mode #touchNav {
+    background: var(--room-surface);
+    padding: 8px 2%;
+    gap: 6px;
+    height: 66px;
+    min-height: 0;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+body.touch-mode
+    :is(#touchNav, #touchHome, #searchPanel, #songPage, #remotePanel, #discoveryPage, #queuePanel)
+    button:not(.danger, .primary, .selected, [aria-pressed='true'], .artist-link, .subtle) {
+    background: var(--room-control);
+    border-color: #394550;
+    color: #fafcfe;
+}
+body.touch-mode #touchNav button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px;
+    font-size: clamp(0.875rem, 1.38vw, 1.1rem);
+    line-height: 1.25;
+    white-space: normal;
+    word-break: keep-all;
+}
+body.touch-mode
+    :is(#touchNav, #touchHome, #searchPanel, #songPage, #remotePanel, #queuePanel)
+    button:is(.selected, [aria-pressed='true']) {
+    background: var(--room-selected);
+    color: #a8f3ea;
+    border-color: #458c86;
+    box-shadow: inset 3px 0 var(--room-accent);
+}
+body.touch-mode :is(#searchPanel, #songPage, #remotePanel, #actionConfirmDialog) button.primary {
+    background: var(--room-accent);
+    color: #10221f;
+    border-color: transparent;
+}
+body.touch-mode
+    :is(#touchNav, #touchHome, #searchPanel, #songPage, #remotePanel, #discoveryPage, #queuePanel)
+    button:focus-visible {
+    outline: 2px solid #f4d57d;
+    outline-offset: 2px;
+}
+body.touch-mode #touchHome {
+    height: calc(100dvh - var(--room-top));
+    padding: 2vh 5vw 4vh;
+    box-sizing: border-box;
+}
+body.touch-mode #touchHome .section-label,
+body.touch-mode #searchPanel .section-label {
+    display: none;
+}
+body.touch-mode #touchHome h1 {
+    margin: 0;
+    font-size: clamp(1.4rem, 3vw, 2rem);
+}
+body.touch-mode #nowPlaying {
+    margin: 6px 0 16px;
+    color: var(--room-muted);
+}
+body.touch-mode #touchHome .home-grid {
+    grid-template-rows: 3fr 2fr;
+    gap: 14px;
+    height: calc(100% - 100px);
+}
+body.touch-mode #touchHome .home-grid button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 0;
+    gap: 12px;
+    padding: 8px;
+    font-size: clamp(1rem, 2vw, 1.375rem);
+    background: var(--room-surface);
+    border: 1px solid #36434d;
+}
+body.touch-mode #touchHome .home-grid button[data-search] {
+    background: #1c3033;
+    border-color: #38635f;
+    font-size: clamp(1.25rem, 2.5vw, 1.75rem);
+}
+body.touch-mode #touchHome .home-grid button span {
+    margin: 0;
+    height: 36px;
+    line-height: 1;
+    color: var(--room-accent);
+    font-size: 36px;
+}
+body.touch-mode #touchHome .home-grid button svg {
+    height: 100%;
+    width: auto;
+    stroke: currentColor;
+}
+body.touch-mode #touchHome .home-grid button[data-search] span {
+    height: 46px;
+}
+body.touch-mode:is(
+        [data-view='search'],
+        [data-view='song'],
+        [data-view='remote'],
+        [data-view='queue'],
+        [data-view='discovery']
+    )
+    main {
+    height: calc(100dvh - var(--room-top));
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+}
+body.touch-mode main :is(#browsePanel, #playerPanel):not([hidden]) {
+    padding: 14px 3%;
+    background: var(--room-bg);
+    box-sizing: border-box;
+}
+body.touch-mode:is(
+        [data-view='search'],
+        [data-view='song'],
+        [data-view='remote'],
+        [data-view='queue'],
+        [data-view='discovery']
+    )
+    main
+    :is(#browsePanel, #playerPanel):not([hidden]) {
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+}
+body.touch-mode #searchPanel:not([hidden]) {
+    height: 100%;
+    gap: 10px;
+    min-height: 0;
+}
+body.touch-mode #searchHeading {
+    font-size: 1.375rem;
+    color: #fafcfe;
+    margin: 0;
+}
+body.touch-mode #searchPanel .row {
+    margin: 0;
+}
+body.touch-mode #searchBack {
+    width: max-content;
+    align-self: start;
+    min-height: 44px;
+}
+body.touch-mode #searchPanel #searchWorkspace:not([hidden]) {
+    grid-template-columns: minmax(0, 72fr) minmax(0, 28fr);
+    gap: 16px;
+    flex: 1 1 0;
+    min-height: 0;
+}
+body.touch-mode #recommendations:not([hidden]) {
+    background: var(--room-surface);
+    padding: 10px;
+    gap: 8px;
+}
+body.touch-mode #suggestionHint {
+    display: none;
+}
+body.touch-mode #recommendations h3 {
+    margin: 0;
+    font-size: 1rem;
+    color: #fafcfe;
+}
+body.touch-mode #refreshRecommendations {
+    min-height: 44px;
+    padding: 4px 8px;
+}
+body.touch-mode #recommendationList {
+    gap: 6px;
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+}
+body.touch-mode #searchPanel .search-results-layout:not([hidden]) {
+    flex: 1 1 0;
+    min-height: 0;
+}
+body.touch-mode #library {
+    height: 100%;
+    min-height: 0;
+    gap: 6px;
+    overflow-y: auto;
+}
+body.touch-mode :is(#library, #recommendationList, #discoveryItems) button.song-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    justify-items: start;
+    gap: 2px 16px;
+    min-height: 72px;
+    padding: 10px 16px;
+    text-align: left;
+    background: var(--room-surface);
+    border: 1px solid #303b44;
+}
+body.touch-mode :is(#library, #recommendationList, #discoveryItems) .song-card :is(b, small) {
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    grid-column: 2;
+    line-height: 1.4;
+    font-size: 1.125rem;
+}
+body.touch-mode :is(#library, #recommendationList, #discoveryItems) .song-card b {
+    grid-row: 1;
+}
+body.touch-mode :is(#library, #recommendationList, #discoveryItems) .song-card small {
+    grid-row: 2;
+    font-size: 0.875rem;
+    color: var(--room-muted);
+}
+body.touch-mode :is(#library, #recommendationList, #discoveryItems) .song-card .badge {
+    grid-column: 1;
+    grid-row: 1/3;
+    align-self: center;
+}
+body.touch-mode :is(#library, #recommendationList, #discoveryItems) .song-card .song-category {
+    grid-column: 3;
+    grid-row: 1/3;
+    color: var(--room-muted);
+}
+body.touch-mode :is(#library, #recommendationList, #discoveryItems) .song-card span:last-child {
+    grid-column: 4;
+    grid-row: 1/3;
+    position: static;
+    transform: none;
+    font-size: 1rem;
+    color: var(--room-muted);
+}
+body.touch-mode #recommendationList button.song-card {
+    grid-template-columns: 0 minmax(0, 1fr) 0 auto;
+    gap: 2px 0;
+    padding: 8px 10px;
+    flex: 0 0 max(68px, calc((100% - 18px) / 4));
+    min-height: 68px;
+}
+body.touch-mode #recommendationList .song-card :is(.song-category, .badge) {
+    display: none;
+}
+body.touch-mode #searchPanel .empty {
+    text-align: center;
+    margin: auto;
+}
+body.touch-mode #searchPanel .empty button {
+    display: block;
+    margin: 12px auto;
+}
+body.touch-mode #songPage:not([hidden]) {
+    height: 100%;
+    max-height: none;
+    overflow: auto;
+    padding: 0 4px;
+}
+body.touch-mode #songPage .song-page-header {
+    margin: 0 0 10px;
+    min-height: 44px;
+}
+body.touch-mode #songPage .song-page-header button {
+    height: auto;
+    min-height: 44px;
+    padding: 6px 12px;
+}
+body.touch-mode #songPage .song-detail {
+    padding: 0;
+    margin: 0;
+    min-height: 0;
+}
+body.touch-mode
+    #songPage
+    :is(
+        #detailDuration,
+        #detailTitle,
+        #detailArtist,
+        #detailTags,
+        .detail-metadata-row,
+        .song-detail-grid
+    ) {
+    margin: 6px 0;
+}
+body.touch-mode #detailTitle {
+    font-size: clamp(1.375rem, 2.8vw, 2.25rem);
+    line-height: 1.25;
+}
+body.touch-mode #songPage #detailArtist {
+    color: var(--room-accent);
+    min-height: 42px;
+}
+body.touch-mode #songPage .song-detail-grid {
+    grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+    gap: 24px;
+}
+body.touch-mode #songPage .detail-actions {
+    min-height: 0;
+    align-self: stretch;
+    grid-template-rows: repeat(3, 1fr);
+    gap: 10px;
+    padding-top: 56px;
+    margin: 0;
+}
+body.touch-mode #songPage .detail-actions button {
+    height: auto;
+    min-height: 52px;
+    font-size: 1.2rem;
+}
+body.touch-mode #songPage .detail-left {
+    gap: 6px;
+    min-height: 0;
+}
+body.touch-mode #songPage .detail-key-controls button {
+    min-height: 48px;
+    height: 48px;
+}
+body.touch-mode #songPage #detailKeyRange {
+    accent-color: var(--room-accent);
+}
+body.touch-mode #remotePanel {
+    margin: 0 auto;
+    padding: 0;
+    max-width: 1200px;
+}
+body.touch-mode #remotePanel .remote-columns {
+    gap: 20px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+}
+body.touch-mode #remotePanel .remote-mix {
+    gap: 8px;
+    grid-auto-rows: auto;
+    grid-template-rows: none;
+}
+body.touch-mode #remotePanel .number-control {
+    grid-template-columns: minmax(0, 1fr) 48px 72px 48px;
+    gap: 8px;
+    min-height: 44px;
+}
+body.touch-mode #remotePanel .number-control button {
+    min-height: 44px;
+    height: 44px;
+}
+body.touch-mode #remotePanel .number-control :is(b, output) {
+    font-size: 1.375rem;
+}
+body.touch-mode #remotePanel .remote-actions {
+    gap: 10px;
+}
+body.touch-mode #remotePanel .remote-actions button {
+    min-height: 56px;
+    font-size: 1rem;
+}
+@media (hover: hover) {
+    body.touch-mode
+        :is(
+            #touchNav,
+            #touchHome,
+            #searchPanel,
+            #songPage,
+            #remotePanel,
+            #discoveryPage,
+            #queuePanel
+        )
+        button:enabled:not(.selected, [aria-pressed='true'], .primary, .danger):hover {
+        background: #313b44;
+        border-color: #627580;
+    }
+}
+@media (max-width: 850px) {
+    body.touch-mode {
+        --room-top: 148px;
+    }
+    body.touch-mode #touchNav {
+        height: 104px;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        padding: 6px 10px;
+        gap: 4px;
+    }
+    body.touch-mode #touchNav button {
+        font-size: 0.875rem;
+    }
+}
+@media (max-width: 650px) {
+    body.touch-mode {
+        --room-top: 192px;
+    }
+    body.touch-mode #touchNav {
+        height: 148px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    body.touch-mode #touchHome .home-grid {
+        gap: 8px;
+    }
+    body.touch-mode #touchHome .home-grid button {
+        font-size: 0.875rem;
+        gap: 8px;
+        padding: 4px;
+    }
+    body.touch-mode #touchHome .home-grid button[data-search] {
+        font-size: 1rem;
+    }
+    body.touch-mode #searchPanel #searchWorkspace:not([hidden]) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    body.touch-mode #keyboard {
+        display: none;
+    }
+    body.touch-mode #library button.song-card {
+        grid-template-columns: 0 minmax(0, 1fr) auto auto;
+        gap: 2px 4px;
+        padding: 8px;
+    }
+    body.touch-mode #library .song-card :is(.badge, .song-category) {
+        display: none;
+    }
+    body.touch-mode #songPage .song-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+    body.touch-mode #songPage .detail-actions {
+        padding-top: 0;
+    }
+    body.touch-mode #remotePanel .remote-columns {
+        display: block;
+    }
+    body.touch-mode #remotePanel .remote-switch {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        margin: 8px 0;
+    }
+    body.touch-mode #remotePanel .remote-switch button {
+        min-height: 44px;
+    }
+    body.touch-mode #remotePanel [data-tab='transport'] .remote-mix,
+    body.touch-mode #remotePanel [data-tab='mix'] .remote-mix + div {
+        display: none;
+    }
+}
+body.touch-mode.keyboard-open #searchPanel .search-results-layout {
+    display: none;
+}
+body.touch-mode[data-view='remote'] main #playerPanel {
+    height: 100%;
+    min-height: 0;
+}
+@media (max-width: 600px) {
+    body.touch-mode #songPage .song-detail {
+        padding: 0;
+        margin: 0;
+    }
+    body.touch-mode #songPage .song-detail-grid {
+        margin-top: 8px;
+    }
+    body.touch-mode #songPage .detail-actions {
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+    }
+    body.touch-mode #songPage .detail-actions button {
+        font-size: 0.875rem;
+        min-height: 44px;
+        height: auto;
+        padding: 4px;
+    }
+    body.touch-mode #songPage #detailReserve {
+        grid-column: 1/-1;
+    }
+}
+body.touch-mode #queuePanel .queue-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    gap: 8px;
+    align-items: center;
+}
+body.touch-mode #queuePanel .queue-item span {
+    overflow-wrap: anywhere;
+}
+body.touch-mode #queuePanel .queue-item button {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px;
+}
+@media (max-width: 650px) {
+    body.touch-mode #songPage .song-detail {
+        display: flex;
+        flex-direction: column;
+    }
+    body.touch-mode #songPage #detailArtist {
+        text-align: left;
+        align-self: start;
+    }
+    body.touch-mode #songPage .detail-metadata-row {
+        order: 1;
+    }
+    body.touch-mode #songPage .detail-actions {
+        grid-template-rows: auto auto;
+    }
+    body.touch-mode #songPage .song-page-header {
+        display: flex;
+        flex-flow: row wrap;
+        gap: 4px;
+    }
+    body.touch-mode #songPage .detail-management {
+        display: flex;
+        gap: 4px;
+        flex: 1;
+        justify-content: end;
+    }
+    body.touch-mode #songPage .song-page-header button {
+        font-size: 0.8125rem;
+        padding: 4px;
+    }
+    body.touch-mode #queuePanel .queue-item {
+        grid-template-columns: 1fr auto auto auto;
+    }
+    body.touch-mode #queuePanel .queue-item span {
+        grid-column: 2/-1;
+    }
+    body.touch-mode #queuePanel .queue-item button:first-of-type {
+        grid-column: 2;
+    }
+}
+@media (max-width: 650px) {
+    body.touch-mode #songPage:not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    body.touch-mode #songPage .song-page-header {
+        display: contents;
+    }
+    body.touch-mode #songPage #songBack {
+        align-self: start;
+    }
+    body.touch-mode #songPage .detail-management {
+        order: 2;
+        flex: none;
+    }
+    body.touch-mode #songPage .song-detail {
+        flex: none;
+        gap: 4px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+    }
+    body.touch-mode #songPage .song-detail > * {
+        grid-column: 1/-1;
+        margin: 0;
+    }
+    body.touch-mode #songPage #detailDuration {
+        grid-column: 1;
+        grid-row: 1;
+        margin: 0;
+    }
+    body.touch-mode #songPage #detailStatus {
+        grid-column: 2;
+        grid-row: 1;
+        margin: 0;
+        position: static;
+    }
+    body.touch-mode
+        #songPage
+        :is(
+            #detailTitle,
+            #detailArtist,
+            #detailTags,
+            .song-detail-grid,
+            .detail-actions,
+            .detail-guide
+        ) {
+        margin: 0;
+        padding: 0;
+    }
+    body.touch-mode #songPage .song-detail-grid {
+        gap: 8px;
+    }
+    body.touch-mode #songPage .detail-left {
+        gap: 4px;
+    }
+}
+@media (max-width: 650px) {
+    body.touch-mode #songPage #detailStatus {
+        width: auto;
+        max-width: 42vw;
+        justify-content: end;
+        flex-wrap: wrap;
+    }
+    body.touch-mode #songPage #detailStatus > * {
+        white-space: nowrap;
+    }
+}
+
+/* ソフトキーボード表示中も検索と候補選択を同じ画面で行えるようにする。 */
+body.touch-mode.compact-search.keyboard-open[data-view='search'] {
+    --room-top: 52px;
+}
+body.touch-mode.compact-search.keyboard-open[data-view='search'] header {
+    display: none;
+}
+body.touch-mode.compact-search.keyboard-open[data-view='search'] #touchNav {
+    height: var(--room-top);
+    display: flex;
+    padding: 4px 8px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+}
+body.touch-mode.compact-search.keyboard-open #touchNav button {
+    flex: none;
+    white-space: nowrap;
+    padding-inline: 12px;
+    height: 44px;
+}
+body.touch-mode.compact-search.keyboard-open[data-view='search'] main {
+    height: calc(var(--search-height) - var(--room-top));
+}
+body.touch-mode.compact-search.keyboard-open main #browsePanel:not([hidden]) {
+    padding-block: 6px;
+}
+body.touch-mode.compact-search.keyboard-open #searchPanel:not([hidden]) {
+    gap: 6px;
+}
+body.touch-mode.compact-search.keyboard-open #searchPanel > .row {
+    display: none;
+}
+body.touch-mode.compact-search.keyboard-open #searchInputRow > :is(input, button) {
+    min-height: 44px;
+    height: 44px;
+    padding-block: 4px;
+}
+body.touch-mode.compact-search.keyboard-open #searchPanel #recommendations {
+    padding: 4px;
+    gap: 4px;
+}
+body.touch-mode.compact-search.keyboard-open #searchWorkspace {
+    min-height: 134px;
+}
+@media (max-width: 650px) {
+    body.touch-mode #searchInputRow input {
+        font-size: 1rem;
+        min-width: 0;
+    }
+    body.touch-mode #recommendations .row {
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    body.touch-mode #recommendations h3 {
+        overflow-wrap: anywhere;
+    }
+}
+
+body.touch-mode:is([data-view='users'], [data-view='userDetail']) main,
+body.touch-mode #historyPanel:not([hidden]) {
+    height: calc(100dvh - var(--room-top));
+    min-height: 0;
+    padding: 12px 3%;
+    overflow: auto;
+}
+body.touch-mode:is([data-view='users'], [data-view='userDetail']) main #browsePanel:not([hidden]) {
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    overflow: auto;
+}
+body.touch-mode #userDetailPage:not([hidden]) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    gap: 12px;
+}
+body.touch-mode #userDetailBack {
+    justify-self: start;
+}
+body.touch-mode #userDetail .profile-content {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+}
+body.touch-mode #userDetail .profile-view-buttons {
+    display: flex;
+    flex-flow: row wrap;
+    gap: 6px;
+}
+body.touch-mode #userDetail .profile-view-buttons button {
+    flex: 1 1 auto;
+    padding: 6px 10px;
+}
+body.touch-mode :is(#userDetailPage, #usersPage, #historyPanel) button {
+    color: #fafcfe;
+    background: var(--room-control);
+    border: 1px solid #394550;
+    min-height: 44px;
+    font-size: 1rem;
+}
+body.touch-mode #userDetail .profile-view-buttons button.selected {
+    color: var(--room-accent);
+    background: var(--room-selected);
+    border-color: var(--room-accent);
+}
+body.touch-mode #userDetail .profile-summary {
+    background: var(--room-surface);
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+body.touch-mode #userDetail .profile-content .song-card {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 4px;
+    height: auto;
+    min-height: 68px;
+    padding: 12px;
+    background: var(--room-surface);
+}
+body.touch-mode #userDetail .song-card :is(b, small) {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+body.touch-mode #historyPanel .history-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding: 12px;
+    gap: 8px;
+    background: var(--room-surface);
+    margin-block: 8px;
+    border-radius: 8px;
+}
+body.touch-mode #historyPanel .history-title {
+    background: transparent;
+    border: 0;
+    text-align: left;
+    padding: 0;
+    color: var(--room-accent);
+    font-size: 1.125rem;
+    overflow-wrap: anywhere;
+}
+body.touch-mode #historyPanel .history-row small,
+body.touch-mode #userDetail small {
+    color: var(--room-muted);
+    font-size: 0.875rem;
+}
+body.touch-mode #userCards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(144px, 100%), 1fr));
+    gap: 12px;
+}
+body.touch-mode #userCards button {
+    width: 100%;
+    height: auto;
+    padding: 12px;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+    body.touch-mode #historyPanel .history-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    body.touch-mode #historyPanel .history-row > div {
+        grid-column: 1/-1;
+    }
+    body.touch-mode #userDetail {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(180px, 1fr);
+    }
+    body.touch-mode #userDetail .profile-summary {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 4px 8px;
+        text-align: left;
+        padding: 8px;
+    }
+    body.touch-mode #userDetail .profile-summary img {
+        width: 48px;
+        height: 48px;
+        grid-row: 1/3;
+    }
+    body.touch-mode #userDetail .profile-summary p {
+        grid-column: 2/-1;
+        font-size: 0.875rem;
+    }
+    body.touch-mode #userDetailSettings {
+        grid-column: 3;
+        grid-row: 1;
+        padding: 4px;
+    }
+    body.touch-mode #userDetail .profile-view-buttons button {
+        font-size: 0.875rem;
+        padding: 4px;
+    }
+}
+body.touch-mode #userDetail .profile-view-buttons {
+    margin: 0;
+}
+body.touch-mode #userDetail .profile-view-buttons button {
+    height: auto;
+    line-height: 1.3;
+}
+body.touch-mode #userDetail .profile-summary .user-range {
+    color: var(--room-muted);
+}
+body.touch-mode #historyPanel h2,
+body.touch-mode #usersPage h2 {
+    color: #fafcfe;
+}
+body.touch-mode #historyPanel .history-row {
+    overflow-wrap: anywhere;
+}
+@media (hover: hover) {
+    body.touch-mode
+        :is(#usersPage, #userDetailPage, #historyPanel)
+        button:enabled:not(.selected):hover {
+        background: #313b44;
+        border-color: #627580;
+    }
+}

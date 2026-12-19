@@ -83,6 +83,16 @@
     max-height: 220px;
     overflow: auto;
 }
+.phrase-match {
+    display: grid;
+    grid-template-columns: auto minmax(48px, 1fr) 4ch;
+    align-items: center;
+    gap: 8px;
+    font-variant-numeric: tabular-nums;
+}
+.phrase-match meter {
+    width: 100%;
+}
 #melodyAdvanced > label {
     margin-top: 12px;
 }
@@ -97,4 +107,27 @@
         flex-direction: column;
         align-items: stretch;
     }
+}
+#stageResult:not([hidden]):has(.ai-wait) {
+    display: grid;
+    place-items: center;
+}
+#stageResult .ai-wait {
+    grid-column: 1 / -1;
+    width: min(88%, 42rem);
+    margin: auto;
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    text-align: center;
+    font-size: clamp(1rem, 2vw, 2rem);
+}
+#stageResult .ai-wait progress {
+    width: 80%;
+    height: 0.7rem;
+    accent-color: #66d9cc;
+}
+#stageResult .ai-wait button {
+    margin-top: 1rem;
+    min-height: 48px;
 }

@@ -54,6 +54,7 @@ $('micTestStart').onclick = async () => {
         await selectOutput(ctx, $('output').value, toast);
         const settings = {
                 gate: Number($('gate').value),
+                experimentalCenteredPitch: $('experimentalCenteredPitch').checked,
                 noiseSuppression: $('noiseSuppression').checked,
                 echoCancellation: $('echoCancellation').checked,
                 echoEnabled: $('echoEnabled').checked,
@@ -93,7 +94,7 @@ $('micTestStart').onclick = async () => {
                 $('micTestStatus').textContent =
                     peak > 0.98
                         ? uiText('mic-test.70bffe056409')
-                        : p.rms < settings.gate
+                        : p.rms < settings.gate && !(p.quietRetry && p.midi !== null)
                           ? uiText('mic-test.ac510b67ec15')
                           : settings.echoEnabled
                             ? uiText('mic-test.1750e6b85b1f')
@@ -114,7 +115,8 @@ $('micTestStart').onclick = async () => {
             uiText('mic-test.de6ce90d6eac') +
             (m.settings.noiseSuppression
                 ? uiText('mic-test.3ac909bffc99')
-                : uiText('mic-test.b87cb5e6af5f'));
+                : uiText('mic-test.b87cb5e6af5f')) +
+            (settings.noiseSuppression ? uiText('mic.noisePitchTest') : '');
     } catch (e) {
         if (token === serial) {
             await stopMicTest();

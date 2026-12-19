@@ -513,6 +513,10 @@ def run(request):
                     "採点ページでPESTOの導入・モデル登録を確認してください: " + str(error)
                 ) from error
 
+        from melody import BOUNDARY_REVISIONS, extract_analysis, midi_bytes
+
+        boundaries = request.get("melody_boundaries", "standard")
+        boundary_revision = BOUNDARY_REVISIONS[boundaries]
         directory = ROOT / "cache" / request["cache_key"]
         directory.mkdir(parents=True, exist_ok=True)
         source = acquire(request, directory)
@@ -543,7 +547,7 @@ def run(request):
                     "melody_engine": estimator,
                     "input_mode": input_mode,
                     "compare_original": bool(request.get("compare_original")),
-                    "melody_smoothing": "phrase-3",
+                    "melody_smoothing": boundary_revision,
                     "f0_validation": "yin-2",
                     "confidence_definition": "supported-fraction-1",
                     "analysis_range": request.get("analysis_range"),
@@ -632,8 +636,6 @@ def run(request):
             }
         if not importlib.util.find_spec("torchcrepe" if estimator == "torchcrepe" else "pesto"):
             raise RuntimeError("メロディ解析方式の追加セットアップを確認してください: " + estimator)
-        from melody import extract_analysis, midi_bytes
-
         audio = decode(vocals)
         analysis_range = request.get("analysis_range")
         offset = analysis_range["start"] if analysis_range else 0
@@ -650,6 +652,7 @@ def run(request):
                 estimator,
                 checkpoint,
                 checkpoint_sha,
+                boundaries=boundaries,
             )
         except RuntimeError:
             if device != "cuda":
@@ -663,6 +666,7 @@ def run(request):
                 estimator,
                 checkpoint,
                 checkpoint_sha,
+                boundaries=boundaries,
             )
         notes = measured["notes"]
         if not notes:
@@ -682,6 +686,7 @@ def run(request):
                 "minimum_note_seconds": 0.04,
                 "transition_seconds": 0.05,
                 "median_radius_seconds": 0.025,
+                **({"melody_boundaries": boundaries} if boundaries != "standard" else {}),
             }
             if offset:
                 for note in analysis["notes"]:
@@ -752,6 +757,7 @@ def run(request):
                     estimator,
                     checkpoint,
                     checkpoint_sha,
+                    boundaries=boundaries,
                 )
                 if other["notes"]:
                     alternative = publish_reference(other, "-original")
@@ -774,7 +780,7 @@ def run(request):
                 "model": measured["model"],
                 "quality": measured["quality"],
                 "alternative_error": alternative_error,
-                "melody_smoothing": "phrase-3",
+                "melody_smoothing": boundary_revision,
                 "audio_sha256": digest,
             },
         }

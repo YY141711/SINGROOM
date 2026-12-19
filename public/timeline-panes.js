@@ -236,4 +236,8 @@ export function setupTimelinePanes({ svg, viewport, zoom, unified, onPreference 
     new ResizeObserver(sizePanes).observe(viewport);
     new ResizeObserver(sizePanes).observe(noteViewport);
     redraw();
+    return (ratio) => {
+        paneRatio = Math.max(0.15, Math.min(0.85, ratio));
+        sizePanes();
+    };
 }

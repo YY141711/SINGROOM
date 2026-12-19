@@ -21,11 +21,17 @@ import { openMicrophone, analyzeMicrophone, captureSongTime, noteAt } from './mi
 import { resultHTML, animateResults } from './results.js';
 import { AiRecording } from './ai-recording.js';
 import { scorableReference } from './scoring-policy.js';
-import { beginAiAnalysis, aiResultHTML } from './ai-scoring-ui.js';
+import { beginAiAnalysis } from './ai-scoring-ui.js';
 export { resultHTML } from './results.js';
 import { keyValue, queueEntry, moveReservation, captionFrame } from './room-model.js';
 import { progressAt, hasTimes } from './alignment-model.js';
 import { $, db, api, change, toast } from './shared.js';
+import {
+    leakOutputKey,
+    leakProfileKey,
+    playbackEnvironment,
+    validLeakProfile,
+} from './accompaniment-leak.js';
 import { pitch, evaluate, noteName, scoringPitch } from './engine.js';
 import { esc, effectiveCues, captionAt, captionProgress, vocalBounds, rubyHTML } from './model.js';
 const colors = ['#ff70aa', '#65c7ff', '#ffe079', '#be95ff'],
@@ -53,13 +59,14 @@ export class Player {
         this.bgm.loop = true;
         this.bgmIndex = 0;
         this.bgm.onended = () => {
-            if (this.phase === 'idle') {
+            if (this.phase === 'idle' && this.standbySound === 'bgm') {
                 this.bgmIndex++;
                 this.playBgm('standby');
             }
         };
         this.userId = 'guest';
         this.guideEnabled = false;
+        this.centeredPitch = false;
         this.phase = 'idle';
         this.queue = [];
         this.song = null;
@@ -70,6 +77,7 @@ export class Player {
         this.lastMetric = 0;
         this.lastSync = 0;
         this.lastPublish = 0;
+        this.leakRouteRevision = 0;
         this.confirmResolve = null;
         this.frame = 0;
         media.onended = () => {
@@ -80,12 +88,14 @@ export class Player {
                 this.fail(uiText('player.ad8f7557b8ef'));
         };
         visual.onerror = () => toast(uiText('player.48033c6ec81a'));
+        navigator.mediaDevices?.addEventListener('devicechange', () => this.invalidateLeakRoute());
         this.standby();
         requestAnimationFrame((n) => this.tick(n));
     }
     state() {
         return {
             phase: this.phase,
+            waitingForAudio: Boolean(this.audioPrompt?.open),
             queue: this.queue,
             songId: this.song?.id || null,
             title: this.song?.title || '',
@@ -103,6 +113,9 @@ export class Player {
             mix: { ...this.mix, tempo: this.tempo },
             guideEnabled: this.guideEnabled,
             guideAvailability: guideAvailability(this.song, this.phase),
+            playbackEnvironment: playbackEnvironment(db.settings.playbackEnvironment),
+            accompanimentLeakActive:
+                this.phase === 'playing' && this.singers.some((m) => m.leakProfile),
         };
     }
     lineup() {
@@ -115,17 +128,17 @@ export class Player {
         $('idle').hidden = true;
         $('lineupTitle').textContent = this.song.title;
         $('lineupArtist').textContent = this.song.artist || uiText('player.fa3d7f5db4de');
-        $('lineupList').innerHTML =
+        const rows =
             this.queue
                 .slice(0, 5)
                 .map(
                     (e) =>
-                        '<li>' +
+                        '<li><span>' +
                         esc(
                             db.songs.find((s) => s.id === e.songId)?.title ||
                                 uiText('player.d758cf179dd6'),
                         ) +
-                        ' <small>' +
+                        '</span><small>' +
                         esc(
                             db.songs.find((s) => s.id === e.songId)?.artist ||
                                 uiText('player.fa3d7f5db4de'),
@@ -133,6 +146,10 @@ export class Player {
                         '</small></li>',
                 )
                 .join('') || uiText('player.2417b89df01c');
+        if (this.lineupRows !== rows) {
+            $('lineupList').innerHTML = rows;
+            this.lineupRows = rows;
+        }
     }
     publish() {
         this.lineup();
@@ -180,25 +197,98 @@ export class Player {
             this.ctx = new AudioContext();
             await this.ctx.audioWorklet.addModule('pitch-worklet.js');
             this.shift = new AudioWorkletNode(this.ctx, 'key-shift', { outputChannelCount: [2] });
-            this.guideAudio = new GuideAudio(this.ctx);
+            this.playbackBus = this.ctx.createGain();
+            this.playbackBus.connect(this.ctx.destination);
+            this.ctx.addEventListener('sinkchange', () => this.invalidateLeakRoute());
+            this.guideAudio = new GuideAudio(this.ctx, this.playbackBus);
             this.guideShift = new AudioWorkletNode(this.ctx, 'key-shift', {
                 outputChannelCount: [2],
             });
             this.ctx
                 .createMediaElementSource(this.guideMedia)
                 .connect(this.guideShift)
-                .connect(this.ctx.destination);
-            this.ctx
-                .createMediaElementSource(media)
-                .connect(this.shift)
-                .connect(this.ctx.destination);
+                .connect(this.playbackBus);
+            this.ctx.createMediaElementSource(media).connect(this.shift).connect(this.playbackBus);
         }
-        await this.ctx.resume();
-        await selectOutput(this.ctx, db.settings.output || '', toast);
+        if (this.phase === 'preparing' && this.ctx.state === 'suspended')
+            await this.resumeForPlayback();
+        else await this.ctx.resume();
+        this.leakOutputSelected =
+            (await selectOutput(this.ctx, db.settings.output || '', toast)) || !db.settings.output;
+    }
+    resumeForPlayback() {
+        if (this.resumePending) return this.resumePending;
+        const token = this.serial;
+        const ctx = this.ctx;
+        const stopped = new Promise((_, reject) => {
+            this.cancelResume = () => reject(new DOMException('Playback stopped', 'AbortError'));
+        });
+        const timer = setTimeout(() => {
+            if (token !== this.serial || ctx.state !== 'suspended') return;
+            const dialog = document.createElement('dialog');
+            this.audioPrompt = dialog;
+            dialog.id = 'playbackPermission';
+            const message = document.createElement('p');
+            message.id = 'playbackPermissionText';
+            dialog.setAttribute('aria-labelledby', message.id);
+            message.textContent = uiText('playback.permission');
+            const play = document.createElement('button');
+            play.type = 'button';
+            play.className = 'primary';
+            play.textContent = uiText('playback.continue');
+            play.onclick = () =>
+                ctx.resume().catch(() => {
+                    message.textContent = uiText('playback.retry');
+                });
+            dialog.addEventListener('cancel', (event) => event.preventDefault());
+            dialog.append(message, play);
+            document.body.append(dialog);
+            dialog.showModal();
+            this.publish();
+        }, 900);
+        this.resumePending = Promise.race([ctx.resume(), stopped]).finally(() => {
+            clearTimeout(timer);
+            this.audioPrompt?.close();
+            this.audioPrompt?.remove();
+            this.audioPrompt = this.cancelResume = this.resumePending = null;
+            if (token === this.serial) this.publish();
+        });
+        return this.resumePending;
+    }
+    invalidateLeakRoute() {
+        this.leakRouteRevision++;
+        this.leakOutput = null;
+        this.cancelLeakCalibration?.();
+        this.syncLeakProfiles();
+    }
+    syncLeakProfiles() {
+        const output =
+            this.scoring &&
+            db.settings.accompanimentLeakEnabled === true &&
+            playbackEnvironment(db.settings.playbackEnvironment) === 'speakers' &&
+            !this.usesYoutubeClock() &&
+            (this.ctx?.sinkId || '') === (db.settings.output || '')
+                ? this.leakOutput
+                : null;
+        const profiles = Array.isArray(db.settings.accompanimentLeakProfiles)
+            ? db.settings.accompanimentLeakProfiles
+            : [];
+        for (const mic of this.singers) {
+            const key = output && leakProfileKey(output, mic, this.ctx.sampleRate);
+            const match = key ? profiles.find((p) => p?.key === key && validLeakProfile(p)) : null;
+            if (
+                match?.key === mic.leakProfile?.key &&
+                match?.measuredAt === mic.leakProfile?.measuredAt
+            )
+                continue;
+            mic.leakProfile = match ?? null;
+            mic.capture.port.postMessage(mic.leakProfile);
+        }
     }
     async microphones(token) {
         this.singers = [];
         await this.audio();
+        this.aiClock = {};
         this.aiEnabled = false;
         if (this.scoring && db.settings.aiScoring === true) {
             try {
@@ -218,9 +308,16 @@ export class Player {
             if (index > 3 || id === 'off') continue;
             try {
                 let mic;
-                mic = await openMicrophone(this.ctx, id, db.settings, index, (data) => {
-                    if (mic && token === this.serial) this.capture(mic, data);
-                });
+                mic = await openMicrophone(
+                    this.ctx,
+                    id,
+                    db.settings,
+                    index,
+                    (data) => {
+                        if (mic && token === this.serial) this.capture(mic, data);
+                    },
+                    { reference: this.playbackBus },
+                );
                 const actual = mic.settings.deviceId || id;
                 if (token !== this.serial || used.has(actual)) {
                     mic.stop();
@@ -242,10 +339,19 @@ export class Player {
             this.scoring = false;
             toast(uiText('player.142f24f555d3'));
         }
+        const revision = this.leakRouteRevision;
+        const output =
+            this.scoring && this.singers.length && this.leakOutputSelected
+                ? await leakOutputKey(this.ctx).catch(() => null)
+                : null;
+        if (token !== this.serial) return;
+        this.leakOutput = revision === this.leakRouteRevision ? output : null;
+        this.syncLeakProfiles();
         this.updateMicLegend();
     }
-    capture(m, { samples, audioTime }) {
+    capture(m, { samples, echoReference, audioTime, leakCorrected }) {
         if (!this.scoring || !this.playing()) return;
+        if (leakCorrected) m.leakWindows = (m.leakWindows || 0) + 1;
         const outputDelay = this.usesYoutubeClock()
                 ? 0
                 : (this.ctx.outputLatency || 0) +
@@ -262,13 +368,23 @@ export class Player {
                 this.tempo,
             );
         if (at < 0 || (m.frames.length && at <= m.frames.at(-1).t)) return;
-        m.aiRecording?.add(samples, this.ctx.sampleRate, at, this.tempo, this.key);
+        m.aiRecording?.add(
+            samples,
+            this.ctx.sampleRate,
+            at,
+            this.tempo,
+            this.key,
+            audioTime,
+            this.aiClock,
+            m.latency || 0,
+        );
         const i = noteAt(
                 this.song.notes,
                 at,
                 db.settings.scoringPolicy?.referenceConfidence ?? 0.5,
             ),
             target = i < 0 ? null : this.song.notes[i].midi + this.key,
+            alignedEcho = m.leakProfile ? echoReference : null,
             p =
                 i < 0
                     ? {
@@ -276,7 +392,22 @@ export class Player {
                           rms: Math.sqrt(samples.reduce((s, x) => s + x * x, 0) / samples.length),
                           confidence: 0,
                       }
-                    : analyzeMicrophone(m, samples, this.ctx.sampleRate, db.settings, target);
+                    : analyzeMicrophone(
+                          m,
+                          samples,
+                          this.ctx.sampleRate,
+                          db.settings,
+                          target,
+                          this.centeredPitch,
+                          alignedEcho,
+                      );
+        if (i >= 0 && alignedEcho) m.leakPitchGuard = true;
+        if (p.echoRejected) m.leakPitchRejects = (m.leakPitchRejects || 0) + 1;
+        if (p.noisePitchScreened) {
+            m.noisePitchScreen ??= { version: 1, rejected: 0, recovered: 0 };
+            if (p.noiseRejected) m.noisePitchScreen.rejected++;
+            if (p.noiseRecovered && p.midi !== null) m.noisePitchScreen.recovered++;
+        }
         if (db.settings.autoMicLatency === true && i >= 0) {
             const baseTime = captureSongTime(
                 this.time(),
@@ -297,7 +428,8 @@ export class Player {
                 db.settings.octaveScoring !== false,
             );
         }
-        recordMicActivity(m, p.rms, this.time(), Number(db.settings.gate) || 0.015);
+        const gate = Number(db.settings.gate) || 0.015;
+        recordMicActivity(m, p.rms, this.time(), p.quietRetry && p.midi !== null ? p.rms : gate);
         m.activity?.observe(at, p.rms, Number(db.settings.gate) || 0.015);
         this.updateMicLegend();
         if (i < 0) {
@@ -382,7 +514,6 @@ export class Player {
         this.phase = 'idle';
         this.controlNotice('');
         this.resultPaused = false;
-        this.playBgm('standby');
         this.song = null;
         this.hideMedia();
         $('titleCard').hidden = true;
@@ -398,67 +529,107 @@ export class Player {
         this.startStandbyVideo().catch((e) => toast(e.message));
     }
     async startStandbyVideo() {
-        const token = this.serial,
+        const request = (this.standbyRequest = Symbol());
+        const token = this.serial;
+        const active = () =>
+            this.phase === 'idle' && token === this.serial && request === this.standbyRequest;
+        this.standbyClipUrl = null;
+        this.standbySound = 'pending';
+        let clips;
+        try {
             clips = (await api('/api/standby-videos')).filter(
                 (c) => db.settings.standbyVideos?.[c.url]?.enabled !== false,
             );
-        if (this.phase !== 'idle' || token !== this.serial || !clips.length) return;
-        let index = 0,
+        } catch (error) {
+            if (!active()) return;
+            toast(error.message);
+            clips = [];
+        }
+        if (!active()) return;
+        if (!clips.length) {
+            this.standbySound = 'bgm';
+            return this.playBgm('standby');
+        }
+        let attempt = 0,
+            index = 0,
             failures = 0;
         const video = $('standbyVideo');
+        const fallback = () => {
+            ++attempt;
+            video.pause();
+            video.hidden = true;
+            this.standbyClipUrl = null;
+            this.standbySound = 'bgm';
+            $('idle').hidden = false;
+            this.playBgm('standby');
+        };
         const next = () => {
-            if (this.phase !== 'idle' || token !== this.serial) return;
-            video.src = clips[index].url;
+            if (!active()) return;
+            const clip = ++attempt;
+            const current = () => active() && clip === attempt;
+            const failed = () => {
+                if (!current()) return;
+                if (++failures >= clips.length) {
+                    fallback();
+                    toast(uiText('player.5af6272d1e02'));
+                } else {
+                    index = (index + 1) % clips.length;
+                    next();
+                }
+            };
+            this.standbySound = 'pending';
+            this.standbyClipUrl = clips[index].url;
+            this.bgmTicket = (this.bgmTicket || 0) + 1;
+            this.bgm.pause();
+            video.src = this.standbyClipUrl;
             video.muted = false;
             video.volume = Math.max(
                 0,
                 Math.min(
                     1,
                     (db.settings.volume ?? 0.8) *
-                        (db.settings.standbyVideos?.[clips[index].url]?.volume ?? 1),
+                        (db.settings.standbyVideos?.[this.standbyClipUrl]?.volume ?? 1),
                 ),
             );
-            this.standbyClipUrl = clips[index].url;
-            this.bgmTicket = (this.bgmTicket || 0) + 1;
-            this.bgm.pause();
             video.hidden = false;
             $('idle').hidden = true;
+            // 遅れて音声トラックが判明した場合も動画を優先する。
+            const updateAudio = () => {
+                if (!current() || video.paused || video.readyState < 2) return;
+                if (
+                    video.mozHasAudio ||
+                    video.webkitAudioDecodedByteCount ||
+                    video.audioTracks?.length
+                ) {
+                    if (this.standbySound !== 'video') {
+                        this.standbySound = 'video';
+                        ++this.bgmTicket;
+                        this.bgm.pause();
+                    }
+                } else if (this.standbySound === 'pending') {
+                    this.standbySound = 'bgm';
+                    this.playBgm('standby');
+                }
+            };
+            video.ontimeupdate = updateAudio;
+            video.onplaying = updateAudio;
+            video.onerror = failed;
+            video.onended = () => {
+                if (!current()) return;
+                failures = 0;
+                index = (index + 1) % clips.length;
+                next();
+            };
             video
                 .play()
-                .then(() => {
-                    setTimeout(() => {
-                        if (
-                            this.phase === 'idle' &&
-                            token === this.serial &&
-                            !video.mozHasAudio &&
-                            !video.webkitAudioDecodedByteCount &&
-                            !video.audioTracks?.length
-                        )
-                            this.playBgm('standby');
-                    }, 900);
-                })
-                .catch(() => {
-                    video.hidden = true;
-                    $('idle').hidden = false;
-                    this.playBgm('standby');
+                .then(updateAudio)
+                .catch((error) => {
+                    if (!current()) return;
+                    if (error.name === 'NotAllowedError') fallback();
+                    else failed();
                 });
         };
-        video.onended = () => {
-            index = (index + 1) % clips.length;
-            failures = 0;
-            next();
-        };
-        video.onerror = () => {
-            if (this.phase !== 'idle' || token !== this.serial) return;
-            if (++failures >= clips.length) {
-                video.hidden = true;
-                $('idle').hidden = false;
-                toast(uiText('player.5af6272d1e02'));
-                return;
-            }
-            index = (index + 1) % clips.length;
-            next();
-        };
+        await selectOutput(video, db.settings.output || '', toast).catch((e) => toast(e.message));
         next();
     }
     async verify(source) {
@@ -468,6 +639,7 @@ export class Player {
     }
     async start(input, options = {}) {
         if (!input) return;
+        this.cancelLeakCalibration?.();
         clearTimeout(this.timer);
         if (this.phase !== 'idle') await this.finish(false, false);
         const token = ++this.serial;
@@ -492,6 +664,7 @@ export class Player {
         this.mix.melody = initialMelodyVolume(this.song, options, db.settings);
         this.lastMelodySetting = db.settings.melodyVolume;
         this.bgm.pause();
+        $('standbyVideo').pause();
         $('rollingLyrics').innerHTML = '';
         this.key = keyValue(options.key ?? input.defaultKey);
         this.publish();
@@ -518,6 +691,7 @@ export class Player {
             $('rollingLyrics').style.bottom = (s.subtitleLayout?.bottom ?? 3) + '%';
             this.captionKey = null;
             this.scoring = db.settings.scoring !== false && Boolean(s.notes?.length);
+            this.centeredPitch = db.settings.experimentalCenteredPitch === true;
             this.singers = [];
             this.stopMedia();
             this.hideMedia();
@@ -534,6 +708,7 @@ export class Player {
             this.card();
             $('titleCard').hidden = true;
             await this.audio();
+            if (token !== this.serial) return;
             this.shift.parameters.get('semitones').value = this.key;
             media.src = s.url;
             media.volume = db.settings.volume ?? 0.8;
@@ -582,7 +757,7 @@ export class Player {
                 if (!(await this.transition(4, token))) return;
                 $('titleCard').hidden = true;
             }
-            this.titleUntil = preRoll ? 0 : performance.now() + 4000;
+            this.showOpening = !preRoll;
             this.phase = 'playing';
             $('lineupCard').hidden = true;
             media.hidden = Boolean(separate);
@@ -611,12 +786,9 @@ export class Player {
     card() {
         $('cardTitle').textContent = this.song.title;
         $('cardArtist').textContent = this.song.artist || '';
-        $('cardMeta').textContent = [
-            this.song.composer ? uiText('player.833a9526674a') + this.song.composer : '',
-            this.song.year ? this.song.year + uiText('player.62ef900a8f5d') : '',
-        ]
-            .filter(Boolean)
-            .join(' · ');
+        $('cardMeta').textContent = this.song.year
+            ? this.song.year + uiText('player.62ef900a8f5d')
+            : '';
         $('cardAuthors').textContent = [
             this.song.lyricist ? uiText('player.bdb5f6945802') + this.song.lyricist : '',
             this.song.composer ? uiText('player.54ab28c731fb') + this.song.composer : '',
@@ -640,6 +812,7 @@ export class Player {
         if (show && ['ending', 'results'].includes(this.phase)) return;
         clearTimeout(this.timer);
         const finishToken = ++this.serial;
+        this.cancelResume?.();
         this.introResolve?.();
         this.introResolve = null;
         this.confirmResolve?.();
@@ -661,6 +834,11 @@ export class Player {
                           db.settings.octaveScoring !== false,
                           {
                               policy: db.settings.scoringPolicy,
+                              centeredPitch: this.centeredPitch,
+                              leakWindows: m.leakWindows,
+                              leakPitchRejects: m.leakPitchRejects,
+                              leakPitchGuard: m.leakPitchGuard,
+                              noisePitchScreen: m.noisePitchScreen,
                               onsets: m.activity?.times,
                               processing: m.processing?.count
                                   ? {
@@ -687,40 +865,14 @@ export class Player {
                     results,
                 },
             });
-        const aiItems = [];
-        const paintAi = (items) => {
-            aiItems.splice(0, aiItems.length, ...items);
-            if (this.serial !== finishToken || this.phase !== 'results') return;
-            const target = $('stageAiResults');
-            if (target) {
-                const expanded = new Set(
-                    [...target.querySelectorAll('[data-ai-mic] details[open]')].map(
-                        (el) => el.closest('[data-ai-mic]').dataset.aiMic,
-                    ),
-                );
-                target.innerHTML = aiResultHTML(items);
-                for (const element of target.querySelectorAll('[data-ai-mic] details'))
-                    element.open = expanded.has(element.closest('[data-ai-mic]').dataset.aiMic);
-            }
-        };
-        const startAi = () => {
-            if (this.aiEnabled && natural && show && results.length) {
-                const active = new Set(results.map((r) => r.mic));
-                beginAiAnalysis({
-                    historyId,
-                    singers: this.singers.filter((m) => active.has(m.index + 1)),
-                    notes: s.notes.map((n) => ({ ...n })),
-                    device: db.settings.aiScoringDevice || 'cpu',
-                    octaves: db.settings.octaveScoring !== false,
-                    gate: Number(db.settings.gate) || 0.015,
-                    policy: db.settings.scoringPolicy,
-                    onUpdate: paintAi,
-                });
-            } else for (const m of this.singers) delete m.aiRecording;
-        };
-        if (!natural || !show || !results.length) startAi();
+        if (!natural || !show || !results.length) {
+            for (const m of this.singers) delete m.aiRecording;
+        }
         if (finishToken !== this.serial) return;
-        if (!(await this.darken(finishToken))) return;
+        // The result heading already identifies the song. Keep the closing card
+        // and its transitions only for performances without a score screen.
+        const showResults = show && results.length > 0;
+        if (!showResults && !(await this.darken(finishToken))) return;
         $('rollingLyrics').innerHTML = '';
         this.hideMedia();
         $('titleCard').hidden = true;
@@ -730,25 +882,81 @@ export class Player {
         $('lyricSung').textContent = '';
         $('wordLyrics').textContent = '';
         $('nextLyric').textContent = '';
-        if (show && natural) {
+        if (show && natural && !showResults) {
             this.card();
             this.publish();
             if (!(await this.transition(4, finishToken))) return;
             $('titleCard').hidden = true;
         }
-        if (show && results.length) {
-            if (!(await this.darken(finishToken))) return;
+        if (showResults) {
+            let displayed = results;
+            let mode = '';
+            if (this.aiEnabled && natural) {
+                const active = new Set(results.map((r) => r.mic));
+                const stage = $('stageResult');
+                stage.hidden = false;
+                stage.innerHTML = `<div class="ai-wait" role="status"><h2>${esc(s.title)}</h2>
+                    <p>${uiText('ai.wait')}</p><progress max="${active.size}"></progress>
+                    <div class="ai-count"></div><button type="button">${uiText('ai.skip')}</button></div>`;
+                this.publish();
+                const skip = new Promise((resolve) => {
+                    stage.querySelector('button').onclick = () => resolve(false);
+                });
+                const analysis = beginAiAnalysis({
+                    historyId,
+                    singers: this.singers.filter((m) => active.has(m.index + 1)),
+                    notes: s.notes.map((n) => ({ ...n })),
+                    device: db.settings.aiScoringDevice || 'cpu',
+                    octaves: db.settings.octaveScoring !== false,
+                    gate: Number(db.settings.gate) || 0.015,
+                    policy: db.settings.scoringPolicy,
+                    autoMicLatency: db.settings.autoMicLatency === true,
+                    onUpdate: (items) => {
+                        if (this.serial !== finishToken || this.phase !== 'ending') return;
+                        const completed = items.filter((i) =>
+                            ['done', 'error', 'cancelled'].includes(i.state),
+                        ).length;
+                        const current = items.find((i) => i.state === 'running');
+                        const progress = stage.querySelector('.ai-wait progress');
+                        if (!progress) return;
+                        if (completed || current?.progress)
+                            progress.value = completed + (current?.progress || 0);
+                        stage.querySelector('.ai-count').textContent = uiText('ai.completed', {
+                            0: completed,
+                            1: items.length,
+                        });
+                    },
+                });
+                const finished = await Promise.race([analysis.done.then(() => true), skip]);
+                if (this.serial !== finishToken) return;
+                const available = new Map(
+                    analysis.items
+                        .filter(
+                            (i) =>
+                                i.state === 'done' &&
+                                i.result?.valid &&
+                                Number.isFinite(i.result.score),
+                        )
+                        .map((i) => [i.mic, i.result]),
+                );
+                if (finished && available.size === results.length) {
+                    displayed = results.map(({ mic }) => ({ mic, result: available.get(mic) }));
+                    mode = uiText('ai.final');
+                } else {
+                    mode = uiText(finished ? 'ai.fallback' : 'ai.deferred');
+                }
+            }
             this.phase = 'results';
             $('stageResult').hidden = false;
             $('stageResult').innerHTML =
                 '<div class="result-heading"><h2>' +
                 esc(s.title) +
                 '</h2><p>' +
-                esc(s.artist || '') +
+                esc([s.artist, mode].filter(Boolean).join(' · ')) +
                 uiText('player.d67c6852af6c') +
                 (db.settings.resultGrouping === 'combined'
-                    ? [{ mic: uiText('player.08b602275aee'), result: combineResults(results) }]
-                    : results
+                    ? [{ mic: uiText('player.08b602275aee'), result: combineResults(displayed) }]
+                    : displayed
                 )
                     .map(
                         (r) =>
@@ -761,15 +969,11 @@ export class Player {
                             '</section>',
                     )
                     .join('') +
-                '<div id="stageAiResults">' +
-                aiResultHTML(aiItems) +
-                '</div>' +
                 uiText('player.c1066e48ef47');
             animateResults($('stageResult'));
             this.playBgm('result');
             this.publish();
-            // Display the ordinary result before starting optional asynchronous inference.
-            startAi();
+
             if (
                 !(await this.resultWait(
                     Math.max(1, Number(db.settings.resultSeconds) || 30),
@@ -809,7 +1013,13 @@ export class Player {
         await selectOutput(this.bgm, db.settings.output || '', toast);
         if (this.phase === phase && ticket === this.bgmTicket) {
             if (kind === 'result') this.bgm.currentTime = 0;
-            this.bgm.play().catch(() => {
+            this.bgm.play().catch((error) => {
+                if (
+                    ticket !== this.bgmTicket ||
+                    this.phase !== phase ||
+                    error.name === 'AbortError'
+                )
+                    return;
                 this.bgmGesture = true;
                 toast(uiText('player.59ba45991f84'));
             });
@@ -862,6 +1072,7 @@ export class Player {
         }
     }
     seek(t) {
+        this.aiClock = {};
         if (this.phase !== 'playing') return;
         t = Math.max(0, Math.min(this.duration() || Infinity, t));
         for (const m of this.singers) {
@@ -890,6 +1101,12 @@ export class Player {
         if (this.preparingPitch && ['pause', 'rewind', 'forward', 'restart', 'seek'].includes(cmd))
             return toast(uiText('player.e31d31a0d814'));
         switch (cmd) {
+            case 'playbackEnvironment':
+                if (!['speakers', 'headphones'].includes(value)) return;
+                await change('settings', { settings: { playbackEnvironment: value } });
+                this.syncLeakProfiles();
+                this.publish();
+                break;
             case 'mix': {
                 const kind = value?.kind;
                 if (!['tempo', 'guide', 'melody', 'mic', 'audio', 'echo'].includes(kind)) return;
@@ -988,6 +1205,8 @@ export class Player {
                         song.title +
                         ' / ' +
                         (song.artist || uiText('player.fa3d7f5db4de')),
+                    false,
+                    'reservation',
                 );
                 if (this.phase === 'idle') await this.next();
                 break;
@@ -1002,8 +1221,9 @@ export class Player {
                 break;
             }
             case 'moveQueue':
-                if (moveReservation(this.queue, value.id, value.delta))
+                if (moveReservation(this.queue, value.id, value.delta, value.neighborId))
                     toast(uiText('player.5021b3ce786b'));
+                else toast(uiText('touch.queueChanged'));
                 this.publish();
                 break;
             case 'next':
@@ -1022,8 +1242,7 @@ export class Player {
                 }
                 if (this.phase === 'idle') {
                     await this.audio();
-                    this.playBgm('standby');
-                    this.startStandbyVideo();
+                    await this.startStandbyVideo();
                     break;
                 }
                 if (this.phase !== 'playing') return;
@@ -1139,7 +1358,14 @@ export class Player {
         clearTimeout(this.controlNoticeTimer);
         root.textContent = text;
         root.hidden = !text;
-        if (text && !hold) this.controlNoticeTimer = setTimeout(() => (root.hidden = true), 2200);
+        root.classList.remove('compact-pause');
+        if (!text) return;
+        this.controlNoticeTimer = setTimeout(() => {
+            if (this.phase === 'playing' && !this.playing() && (hold || media.paused)) {
+                root.textContent = uiText('player.b8aaf2c6e030');
+                root.classList.add('compact-pause');
+            } else root.hidden = true;
+        }, 1800);
     }
     async adjustVideo(delta) {
         const token = this.serial,
@@ -1163,6 +1389,7 @@ export class Player {
         );
     }
     async refreshSettings() {
+        this.syncLeakProfiles();
         if (this.phase === 'idle' && this.standbyClipUrl) {
             const v = $('standbyVideo'),
                 setting = db.settings.standbyVideos?.[this.standbyClipUrl];
@@ -1174,7 +1401,6 @@ export class Player {
                 v.pause();
                 v.hidden = true;
                 $('idle').hidden = false;
-                this.playBgm('standby');
                 this.startStandbyVideo().catch((e) => toast(e.message));
             }
         }
@@ -1190,14 +1416,13 @@ export class Player {
         if (this.bgmSignature !== signature) {
             this.bgmSignature = signature;
             if (this.phase === 'results') this.playBgm('result');
-            else if (
-                this.phase === 'idle' &&
-                ($('standbyVideo').hidden ||
-                    (!$('standbyVideo').mozHasAudio &&
-                        !$('standbyVideo').webkitAudioDecodedByteCount &&
-                        !$('standbyVideo').audioTracks?.length))
-            )
-                this.playBgm('standby');
+            else if (this.phase === 'idle') {
+                if (this.standbySound === 'bgm') this.playBgm('standby');
+                if (this.standbyClipUrl)
+                    selectOutput($('standbyVideo'), db.settings.output || '', toast).catch((e) =>
+                        toast(e.message),
+                    );
+            }
         }
         const prior = this.mix.mic + this.mix.echo;
         Object.assign(this.mix, {
@@ -1362,9 +1587,10 @@ export class Player {
         }
         if (this.phase !== 'playing') return;
         const t = this.time();
-        $('titleCard').hidden = now >= this.titleUntil;
-        $('rollingLyrics').hidden = now < this.titleUntil;
-        if (now >= this.titleUntil && (!this.lastLyricRender || now - this.lastLyricRender > 40)) {
+        if (t >= 4) this.showOpening = false;
+        $('titleCard').hidden = !this.showOpening;
+        $('rollingLyrics').hidden = this.showOpening;
+        if (!this.showOpening && (!this.lastLyricRender || now - this.lastLyricRender > 40)) {
             renderRolling($('rollingLyrics'), this.cues, t, this.song.furigana !== false);
             this.lastLyricRender = now;
         }

@@ -5,6 +5,8 @@ import struct
 import numpy as np
 import time
 
+BOUNDARY_REVISIONS = {"standard": "phrase-4", "experimental": "boundary-4"}
+
 
 def notes_from_frames(frequencies, confidence, energy, hop=0.01, threshold=0.35, minimum=0.08):
     pitches = [
@@ -87,7 +89,16 @@ def notes_from_frames(frequencies, confidence, energy, hop=0.01, threshold=0.35,
         elif target != candidate:
             candidate = target
             candidate_start = i
-        elif i - candidate_start + 1 >= hold:
+        elif i - candidate_start + 1 >= hold or (
+            # A short, steady final syllable cannot wait for another voiced frame.
+            (i + 1 == len(smooth) or smooth[i + 1] is None)
+            and (i - candidate_start + 1) * hop >= max(minimum, 0.04)
+            and 2 <= abs(target - current) < 12
+            and all(
+                confidence[j] >= 0.85 and abs(pitches[j] - target) <= 0.25
+                for j in range(candidate_start, i + 1)
+            )
+        ):
             current = target
             smoothed[candidate_start:i] = [current] * (i - candidate_start)
             candidate = None
@@ -152,7 +163,14 @@ def extract(audio, device, threshold, emit):
 
 
 def extract_analysis(
-    audio, device, threshold, emit, engine="torchcrepe", checkpoint=None, sha256=None
+    audio,
+    device,
+    threshold,
+    emit,
+    engine="torchcrepe",
+    checkpoint=None,
+    sha256=None,
+    boundaries="standard",
 ):
     import torch
     from ai_scoring_worker import attach_rms
@@ -231,38 +249,14 @@ def extract_analysis(
     from f0_validation import verify_frames
 
     verified = verify_frames(frames, audio)
-    frequencies = [
-        440 * 2 ** ((f["midi"] - 69) / 12) if f["midi"] is not None else 0 for f in frames
-    ]
-    probabilities = [f["confidence"] for f in frames]
-    energies = [f["rms"] for f in frames]
-    notes = notes_from_frames(frequencies, probabilities, energies, hop, threshold, minimum=0.04)
-    for note in notes:
-        note["generatedBy"] = model["name"]
-        span = frames[round(note["start"] / hop) : round(note["end"] / hop)]
-        supported = [
-            f
-            for f in span
-            if f["midi"] is not None
-            and f["rms"] >= 0.003
-            and f["confidence"] >= (0.97 if f.get("pitch_source") == "yin_verified" else 0.75)
-        ]
-        model_values = [f.get("model_confidence", f["confidence"]) for f in span]
-        waveform = [f["confidence"] for f in span if f.get("pitch_source") == "yin_verified"]
-        # A support fraction is not a mean of differently calibrated model probabilities.
-        note["confidence"] = len(supported) / max(1, len(span))
-        note["confidenceDefinition"] = "supported-fraction-1"
-        note["confidenceBySource"] = {
-            "modelMean": float(np.mean(model_values)) if model_values else None,
-            "waveformPeriodicity": float(np.mean(waveform)) if waveform else None,
-        }
+    notes = build_notes(frames, audio, hop, threshold, model["name"], boundaries)
     return {
         "notes": notes,
         "frames": frames,
         "model": model,
         "device": device,
         "elapsedSeconds": time.perf_counter() - started,
-        "smoothing": "phrase-3",
+        "smoothing": BOUNDARY_REVISIONS[boundaries],
         "peakRssBytes": peak_rss_bytes(),
         "peakCudaBytes": torch.cuda.max_memory_allocated() if device == "cuda" else None,
         "quality": {
@@ -280,3 +274,43 @@ def extract_analysis(
             ][:10],
         },
     }
+
+
+def build_notes(frames, audio, hop, threshold, model_name, boundaries):
+    """Build the guide from verified observations shared by both methods."""
+    frequencies = [
+        440 * 2 ** ((f["midi"] - 69) / 12) if f["midi"] is not None else 0 for f in frames
+    ]
+    probabilities = [f["confidence"] for f in frames]
+    energies = [f["rms"] for f in frames]
+    notes = notes_from_frames(frequencies, probabilities, energies, hop, threshold, minimum=0.04)
+    if boundaries == "experimental":
+        from note_boundaries import revise_notes, waveform_midi
+
+        # Boundary evidence uses a 10 ms grid even with a 20 ms pitch model.
+        evidence = waveform_midi(audio)
+        notes, _ = revise_notes(notes, evidence, audio, version=3)
+    for note in notes:
+        note["generatedBy"] = model_name
+        span = frames[round(note["start"] / hop) : round(note["end"] / hop)]
+        supported = [
+            f
+            for f in span
+            if f["midi"] is not None
+            and f["rms"] >= 0.003
+            and f["confidence"] >= (0.97 if f.get("pitch_source") == "yin_verified" else 0.75)
+        ]
+        model_values = [f.get("model_confidence", f["confidence"]) for f in span]
+        waveform = [f["confidence"] for f in span if f.get("pitch_source") == "yin_verified"]
+        # A support fraction is not a mean of differently calibrated model probabilities.
+        note["confidence"] = len(supported) / max(1, len(span))
+        note["confidenceDefinition"] = "supported-fraction-1"
+        note["confidenceBySource"] = {
+            "modelMean": float(np.mean(model_values)) if model_values else None,
+            "waveformPeriodicity": float(np.mean(waveform)) if waveform else None,
+        }
+        if boundaries == "experimental":
+            values = [f["midi"] for f in supported]
+            if values:
+                note["estimatedPitch"] = float(np.median(values))
+    return notes

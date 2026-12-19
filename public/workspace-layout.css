@@ -140,3 +140,49 @@
         font-size: 20px;
     }
 }
+/* Keep room controls beside the existing sound controls. */
+.remote-playback-environment .remote-guide-levels {
+    grid-template-columns: auto minmax(0, 1fr);
+}
+.remote-playback-environment small {
+    display: block;
+    margin-top: 4px;
+}
+.leak-test-panel {
+    margin-top: 16px;
+}
+.leak-test-panel h4 {
+    margin: 0 0 8px;
+}
+#leakLevels:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin: 12px 0 0;
+}
+#leakLevels dd {
+    margin: 4px 0 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.song-editor-topbar .editor-unsaved {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text, inherit);
+    white-space: nowrap;
+}
+#pairingError {
+    max-width: 36rem;
+    margin: 10vh auto;
+    padding: 24px;
+    font-size: 1.125rem;
+    line-height: 1.7;
+}
+#playbackPermission {
+    width: min(28rem, calc(100% - 32px));
+    padding: 24px;
+}
+#playbackPermission p {
+    margin: 0 0 16px;
+    line-height: 1.6;
+}

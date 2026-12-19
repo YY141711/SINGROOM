@@ -1,5 +1,5 @@
 import { t as uiText } from './i18n.js';
-import { scoringReportHTML } from './scoring-report.js';
+import { scoringReportHTML, bonusHTML } from './scoring-report.js';
 // SPDX-License-Identifier: GPL-3.0-only
 import { esc } from './model.js';
 import { noteName } from './engine.js';
@@ -12,7 +12,7 @@ export function resultAxes(r) {
         [uiText('results.84ef66040449'), r.rhythm ?? null],
     ];
     const technique = r.vibratoLongTone ?? r.longTone ?? r.technique;
-    if (Number.isFinite(technique)) list.push([uiText('results.18e4ed78169b'), technique]);
+    list.push([uiText('results.18e4ed78169b'), Number.isFinite(technique) ? technique : null]);
     return list;
 }
 const point = (i, r, n) => [
@@ -123,7 +123,9 @@ export function resultHTML(r, notes = [], key = 0) {
         r.score.toFixed(2) +
         uiText('results.656c28c4136f') +
         Math.round(r.coverage * 100) +
-        '%</p></div><svg class="radar" viewBox="0 0 370 290" role="img" aria-label="' +
+        '%</p>' +
+        bonusHTML(r) +
+        '</div><svg class="radar" viewBox="0 0 370 290" role="img" aria-label="' +
         esc(
             axes
                 .map(
@@ -144,9 +146,17 @@ export function resultHTML(r, notes = [], key = 0) {
                     '"/>',
             )
             .join('') +
-        '</g><polygon class="radar-value" points="' +
-        points +
-        '"/></g>' +
+        '</g>' +
+        (axes.every(([, value]) => Number.isFinite(value))
+            ? `<polygon class="radar-value" points="${points}"/>`
+            : axes
+                  .map(([, value], i) => {
+                      if (!Number.isFinite(value)) return '';
+                      const [x, y] = point(i, Math.max(0, Math.min(100, value)) * 0.86, n);
+                      return `<line x1="0" y1="0" x2="${x}" y2="${y}" stroke="#66d9cc" stroke-width="5"/><circle cx="${x}" cy="${y}" r="4" fill="#66d9cc"/>`;
+                  })
+                  .join('')) +
+        '</g>' +
         axes
             .map(([a, v], i) => {
                 const p = point(i, 120, n);

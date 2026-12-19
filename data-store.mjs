@@ -117,7 +117,15 @@ export function prepareUserData(root, { onProgress = () => {} } = {}) {
         const legacy = fs.existsSync(path.join(root, 'UserData/data/library.json'))
             ? path.join(root, 'UserData')
             : root;
-        for (const name of ['data', 'media', 'backgrounds', 'standby-videos', 'models', 'cache']) {
+        for (const name of [
+            'Songs',
+            'media',
+            'backgrounds',
+            'standby-videos',
+            'models',
+            'cache',
+            'data',
+        ]) {
             const source = path.join(legacy, name),
                 dest = path.join(user, name);
             if (process.env.SINGROOM_USER_DATA || !fs.existsSync(source)) continue;

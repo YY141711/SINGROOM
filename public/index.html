@@ -35,6 +35,9 @@
         <link rel="stylesheet" href="ui-consistency.css" />
         <link rel="stylesheet" href="workspace-layout.css" />
         <link rel="stylesheet" href="ai-scoring.css" />
+        <link rel="stylesheet" href="touch-workspace.css" />
+        <link rel="stylesheet" href="stage-workspace.css" />
+        <link rel="stylesheet" href="production-workspace.css" />
     </head>
     <body>
         <header>
@@ -106,7 +109,7 @@
                         </select>
                     </div>
                     <div class="search" id="searchInputRow">
-                        <input id="search" placeholder="@@i18n:html.2dc82f327f0b@@" /><button
+                        <input id="search" enterkeyhint="search" aria-labelledby="searchHeading" placeholder="@@i18n:html.2dc82f327f0b@@" /><button
                             id="filterButton"
                         >
                             @@i18n:html.9609b18ad430@@</button
@@ -267,7 +270,7 @@
                         <p>@@i18n:html.9d08ca4c833f@@</p>
                     </div>
                     <div id="lineupCard" hidden>
-                        <p class="section-label">NEXT SONG</p>
+                        <p class="section-label">@@i18n:stage.next@@</p>
                         <h2 id="lineupTitle"></h2>
                         <p id="lineupArtist"></p>
                         <h3>@@i18n:html.4964e9f263aa@@</h3>
@@ -319,7 +322,11 @@
                             >0:00</span
                         >
                     </div>
-                    <div class="remote-columns">
+                    <div class="remote-switch">
+                        <button data-remote-tab="transport" aria-pressed="true">@@i18n:touch.transport@@</button>
+                        <button data-remote-tab="mix" aria-pressed="false">@@i18n:touch.mix@@</button>
+                    </div>
+                    <div class="remote-columns" data-tab="transport">
                         <div class="remote-mix">
                             <div class="remote-key number-control">
                                 <span>@@i18n:html.1771ccbd34bf@@</span
@@ -385,6 +392,29 @@
                                     value="0"
                                     hidden
                                 />
+                            </div>
+                            <div class="remote-playback-environment">
+                                <div
+                                    class="remote-guide-levels"
+                                    role="group"
+                                    aria-label="@@i18n:leak.environment@@"
+                                >
+                                    <button
+                                        type="button"
+                                        data-playback-environment="speakers"
+                                        aria-pressed="true"
+                                    >
+                                        @@i18n:leak.speakers@@
+                                    </button>
+                                    <button
+                                        type="button"
+                                        data-playback-environment="headphones"
+                                        aria-pressed="false"
+                                    >
+                                        @@i18n:leak.headphones@@
+                                    </button>
+                                </div>
+                                <small id="remoteLeakStatus"></small>
                             </div>
                             <div class="number-control">
                                 <span>@@i18n:html.505f7d4fd61c@@</span
@@ -682,6 +712,16 @@
                             <option value="pesto">PESTO</option>
                         </select></label
                     >
+                    <label>
+                        @@i18n:precision.boundaryMethod@@
+                        <select id="melodyBoundaryMethod" aria-describedby="melodyBoundaryHelp">
+                            <option value="standard">@@i18n:precision.boundaryStandard@@</option>
+                            <option value="experimental">
+                                @@i18n:precision.boundaryExperimental@@
+                            </option>
+                        </select>
+                    </label>
+                    <p id="melodyBoundaryHelp" class="muted">@@i18n:precision.boundaryHelp@@</p>
                     <label
                         >@@i18n:precision.input@@<select id="melodyInputMode">
                             <option value="separate">@@i18n:precision.separate@@</option>
@@ -846,6 +886,14 @@
         <dialog id="settingsDialog">
             <h2>@@i18n:html.d1fe5e55deca@@</h2>
             <label><input id="scoring" type="checkbox" />@@i18n:html.c0a21c592b35@@</label>
+            <label
+                ><input
+                    id="experimentalCenteredPitch"
+                    type="checkbox"
+                    aria-describedby="centeredPitchHelp"
+                />@@i18n:precision.centeredPitch@@</label
+            >
+            <p id="centeredPitchHelp" class="muted">@@i18n:precision.centeredPitchHelp@@</p>
             <div class="form-grid">
                 <label
                     >@@i18n:html.69f5ca9cde05@@<select id="mic">
@@ -968,7 +1016,7 @@
                             min="-500"
                             max="2000"
                             step="10"
-                            value="100" /></label
+                            value="0" /></label
                     ><label
                         >@@i18n:html.6863c309925c@@<input
                             id="micLatency1"
@@ -976,7 +1024,7 @@
                             min="-500"
                             max="2000"
                             step="10"
-                            value="100" /></label
+                            value="0" /></label
                     ><label
                         >@@i18n:html.b1fc21da4bc9@@<input
                             id="micLatency2"
@@ -984,7 +1032,7 @@
                             min="-500"
                             max="2000"
                             step="10"
-                            value="100" /></label
+                            value="0" /></label
                     ><label
                         >@@i18n:html.0f940fd9527a@@<input
                             id="micLatency3"
@@ -992,7 +1040,7 @@
                             min="-500"
                             max="2000"
                             step="10"
-                            value="100"
+                            value="0"
                     /></label>
                 </div>
                 <label
@@ -1025,6 +1073,36 @@
                 <p id="micTestPitch"></p>
                 <p id="micTestDevice" class="muted"></p>
                 <p id="micTestStatus" role="status">@@i18n:html.79a19a235405@@</p>
+                <div class="leak-test-panel">
+                    <h4>@@i18n:leak.title@@</h4>
+                    <label
+                        ><input
+                            id="accompanimentLeakEnabled"
+                            type="checkbox"
+                        />@@i18n:leak.enable@@</label
+                    >
+                    <p class="muted">@@i18n:leak.help@@</p>
+                    <p class="muted">@@i18n:leak.quietHelp@@</p>
+                    <div class="row">
+                        <button id="leakTestStart" type="button">@@i18n:leak.start@@</button>
+                        <button id="leakTestStop" type="button" disabled>@@i18n:leak.stop@@</button>
+                    </div>
+                    <dl id="leakLevels" hidden>
+                        <div>
+                            <dt>@@i18n:leak.before@@</dt>
+                            <dd id="leakBefore"></dd>
+                        </div>
+                        <div>
+                            <dt>@@i18n:leak.after@@</dt>
+                            <dd id="leakAfter"></dd>
+                        </div>
+                        <div>
+                            <dt>@@i18n:leak.difference@@</dt>
+                            <dd id="leakDifference"></dd>
+                        </div>
+                    </dl>
+                    <p id="leakTestStatus" role="status"></p>
+                </div>
             </section>
             <label
                 >@@i18n:html.0258b9a7232b@@<select id="output">

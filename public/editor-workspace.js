@@ -3,7 +3,7 @@ import { setupTimelinePanes } from './timeline-panes.js';
 // SPDX-License-Identifier: GPL-3.0-only
 // Rearrange existing nodes: IDs, event handlers, drafts and undo ownership stay intact.
 import { change, db, toast } from './shared.js';
-import { bindTimelineTransport } from './timeline.js';
+import { bindTimelineTransport, jumpToTimelineItem } from './timeline.js';
 const $ = (id) => document.getElementById(id);
 const make = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -13,6 +13,18 @@ const make = (tag, cls, text) => {
 };
 const root = $('timelineDialog'),
     toolbar = root.querySelector('.timeline-tools');
+function placeToolMenu(details) {
+    if (!details.open || !root.open) return;
+    const anchor = details.querySelector('summary').getBoundingClientRect();
+    const body = details.querySelector('.editor-menu-body');
+    const top = anchor.bottom + 4;
+    body.style.top = top + 'px';
+    body.style.maxHeight = Math.max(0, innerHeight - top - 8) + 'px';
+    body.style.left = Math.max(8, Math.min(anchor.left, innerWidth - body.offsetWidth - 8)) + 'px';
+}
+window.addEventListener('resize', () => {
+    for (const menu of toolbar.querySelectorAll('.editor-tool-menu[open]')) placeToolMenu(menu);
+});
 const menu = (title, nodes) => {
     const details = make('details', 'editor-tool-menu'),
         summary = make('summary', '', title),
@@ -21,6 +33,7 @@ const menu = (title, nodes) => {
     for (const node of nodes) if (node) body.append(node);
     toolbar.append(details);
     details.addEventListener('toggle', () => {
+        placeToolMenu(details);
         if (details.open)
             for (const other of toolbar.querySelectorAll('.editor-tool-menu'))
                 if (other !== details) other.open = false;
@@ -43,7 +56,7 @@ menu(uiText('editor-workspace.b9a291cea9d9'), [
     $('timelineRubyGenerate'),
     root.querySelector('.timeline-correction-tools'),
 ]);
-menu(uiText('editor-workspace.17efc6654ed2'), [
+const viewMenu = menu(uiText('editor-workspace.17efc6654ed2'), [
     root.querySelector('.timeline-preview-options'),
     $('timelineFollow').closest('label'),
 ]);
@@ -78,11 +91,21 @@ toolbar.addEventListener('keydown', (e) => {
 
 const top = root.querySelector('.timeline-editor-top'),
     inspector = make('section', 'editor-inspector');
-inspector.append(
-    make('h3', '', uiText('editor-workspace.e36b913f185e')),
-    $('timelineFields'),
-    $('timelineRubyPreview'),
-);
+const selectionHead = make('div', 'selection-navigation');
+selectionHead.append(make('h3', '', uiText('editor-workspace.e36b913f185e')));
+for (const kind of ['cue', 'note']) {
+    for (const direction of [-1, 1]) {
+        const key = (direction < 0 ? 'prev' : 'next') + (kind === 'cue' ? 'Cue' : 'Note');
+        const button = make('button', '', uiText('editor.' + key));
+        button.type = 'button';
+        button.id = 'jump' + key[0].toUpperCase() + key.slice(1);
+        button.dataset.jumpKind = kind;
+        button.dataset.jumpDirection = direction;
+        button.onclick = () => jumpToTimelineItem(kind, direction);
+        selectionHead.append(button);
+    }
+}
+inspector.append(selectionHead, $('timelineFields'), $('timelineRubyPreview'));
 top.prepend(inspector);
 const preview = $('timelineSharedPreview');
 preview.prepend(make('h3', '', uiText('editor-workspace.a65ad6680b94')));
@@ -179,7 +202,7 @@ function activate(group) {
         item.open = item === group;
         nav.children[i].setAttribute('aria-current', item === group ? 'page' : 'false');
     }
-    group.scrollTop = 0;
+    $('addDialog').scrollTop = 0;
 }
 for (const group of groups) {
     const summary = group.querySelector('summary');
@@ -207,7 +230,18 @@ new MutationObserver(() => {
 const head = make('div', 'editor-topbar');
 root.prepend(head);
 head.append(root.querySelector('.menu-back'), toolbar, $('timelineApply'));
-$('timelineApply').textContent = uiText('editor-workspace.a3030bf8f16d');
+const draftTitle = make('strong', 'timeline-draft-title');
+const draftStatus = make('span', 'editor-unsaved', uiText('editor.unsaved'));
+draftStatus.hidden = true;
+draftStatus.setAttribute('role', 'status');
+$('timelineApply').before(draftTitle, draftStatus);
+new MutationObserver(() => {
+    if (!root.open) return;
+    draftTitle.textContent =
+        form.elements.namedItem('title').value.trim() || uiText('editor.untitled');
+    draftTitle.title = draftTitle.textContent;
+}).observe(root, { attributes: true, attributeFilter: ['open'] });
+$('timelineApply').textContent = uiText('editor.applyDraft');
 $('timelineApply').title = uiText('editor-workspace.66712c2c5c17');
 root.querySelector(':scope > h2')?.remove();
 $('timelineClose').hidden = true;
@@ -217,6 +251,12 @@ $('addDialog').prepend(songHead);
 const save = form.querySelector('button[type=submit]');
 save.setAttribute('form', 'songForm');
 songHead.append($('addDialog').querySelector('.menu-back'), $('editHeading'), save);
+const unsaved = document.createElement('span');
+unsaved.className = 'editor-unsaved';
+unsaved.setAttribute('role', 'status');
+unsaved.hidden = true;
+unsaved.textContent = uiText('editor.unsaved');
+save.before(unsaved);
 form.querySelector('.section-label')?.remove();
 form.querySelector('.dialog-actions').hidden = true;
 const previewButton = make('button', '', uiText('editor-workspace.0f1d93d93977'));
@@ -250,7 +290,7 @@ unifyLabel.append(unified, document.createTextNode(uiText('editor-workspace.d670
 unifyLabel.dataset.transient = '';
 operationMenu.querySelector('.editor-menu-body').append(unifyLabel);
 unified.checked = db.settings.editorUnified === true;
-setupTimelinePanes({
+const setPaneRatio = setupTimelinePanes({
     svg: $('timelineSvg'),
     viewport: $('timelineViewport'),
     zoom: $('timelineZoom'),
@@ -261,6 +301,23 @@ setupTimelinePanes({
             .catch((e) => toast(e.message));
     },
 });
+for (const [mode, ratio] of [
+    ['captions', 0.8],
+    ['balanced', 0.5],
+    ['notes', 0.2],
+]) {
+    const preset = make('button', '', uiText('editor.view.' + mode));
+    preset.type = 'button';
+    preset.dataset.paneView = mode;
+    preset.onclick = () => {
+        if (unified.checked) {
+            unified.checked = false;
+            unified.dispatchEvent(new Event('change'));
+        }
+        setPaneRatio(ratio);
+    };
+    viewMenu.querySelector('.editor-menu-body').append(preset);
+}
 
 new MutationObserver(() => {
     if (root.open) $('timelineMainPreview').checked = db.settings.editorMainPreview === true;

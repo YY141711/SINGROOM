@@ -154,12 +154,35 @@ export function phraseDiagnostics(frames, notes, policy) {
         const list = [];
         let index = fi;
         while (index < frames.length && frames[index].t < group.end) list.push(frames[index++]);
-        const voiced = list.filter((f) => Number.isFinite(f.midi) && f.confidence >= 0.75);
+        const voiced = list.filter((f) => Number.isFinite(f.midi) && (f.confidence ?? 1) >= 0.75);
+        const levels = voiced
+            .map((f) => f.rms)
+            .filter((x) => Number.isFinite(x) && x > 0)
+            .sort((a, b) => a - b);
+        const errors = voiced.map((f) => (f.midi - f.target) * 100).sort((a, b) => a - b);
+        const median = errors[Math.floor(errors.length / 2)];
+        const coverage = list.length ? voiced.length / list.length : 0;
+        const guidance =
+            coverage < 0.5 || errors.length < 10
+                ? 'input'
+                : median > 40
+                  ? 'high'
+                  : median < -40
+                    ? 'low'
+                    : errors.filter((e) => Math.abs(e) <= 50).length >= errors.length * 0.8
+                      ? 'steady'
+                      : 'intervals';
         return {
             start: group.start,
+            guidance,
+            pitchMatch:
+                guidance === 'input'
+                    ? null
+                    : errors.filter((e) => Math.abs(e) <= 50).length / errors.length,
+            medianRms: levels.length >= 10 ? levels[Math.floor(levels.length / 2)] : null,
             end: group.end,
             matched: voiced.length >= 5,
-            coverage: list.length ? voiced.length / list.length : 0,
+            coverage,
             meanCentError: voiced.length
                 ? voiced.reduce((s, f) => s + Math.abs(f.midi - f.target) * 100, 0) / voiced.length
                 : null,

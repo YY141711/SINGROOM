@@ -7,6 +7,8 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { EventEmitter } from 'node:events';
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import yazl from 'yazl';
 import {
     hashFile,
@@ -14,11 +16,14 @@ import {
     inspectRelease,
     installRelease,
     applyRelease,
+    recoverUpdate,
+    completeUpdate,
     migrateLegacy,
     safeRelative,
     newerVersion,
     codePath,
 } from './update-package.mjs';
+import { prepareUserData, readLibrary, writeLibrary } from './data-store.mjs';
 import { updateRoute } from './update-service.mjs';
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'singroom-update-'));
 function write(root, name, data) {
@@ -200,6 +205,52 @@ test('A replacement error rolls program files back without touching user data', 
         fs.rmSync(root, { recursive: true, force: true });
     }
 });
+test('An interrupted child update can be recovered after moving the installation', async () => {
+    const root = temp();
+    try {
+        const install = path.join(root, 'install');
+        const moved = path.join(root, '移動 テスト');
+        const job = '.singroom-update/' + randomUUID();
+        const backup = path.join(install, job, 'backup');
+        const r = await release(root);
+        await installRelease(r, install);
+        write(install, 'app/server.mjs', 'previous program');
+        write(install, 'UserData/data/library.json', 'personal');
+        const script = `
+            import {inspectRelease,applyRelease} from ${JSON.stringify(new URL('./update-package.mjs', import.meta.url).href)};
+            const [stage,install,backup] = process.argv.slice(1);
+            await applyRelease(await inspectRelease(stage),install,backup,{
+                protectRestart:true,
+                beforeCopy(item){if(item.path==='app/release.json')process.exit(77)}
+            });`;
+        const child = spawnSync(
+            process.execPath,
+            ['--input-type=module', '-e', script, path.join(root, 'package'), install, backup],
+            { windowsHide: true, encoding: 'utf8' },
+        );
+        assert.equal(child.status, 77, child.stderr);
+        fs.renameSync(install, moved);
+        const read = (rel) => fs.readFileSync(path.join(moved, rel), 'utf8');
+        const last = job + '/backup/app/release.json';
+        const saved = read(last);
+        write(moved, last, 'damaged');
+        assert.throws(() => recoverUpdate(moved), /破損/);
+        assert.equal(read('app/server.mjs'), 'new server');
+        write(moved, last, saved);
+        assert.equal(recoverUpdate(moved), 'restored');
+        assert.equal(read('app/server.mjs'), 'previous program');
+        assert.equal(read('UserData/data/library.json'), 'personal');
+        assert.equal(recoverUpdate(moved), 'clean');
+        const retry = path.join(moved, '.singroom-update', randomUUID(), 'backup');
+        await applyRelease(r, moved, retry, { protectRestart: true });
+        assert.equal(recoverUpdate(moved), 'busy');
+        completeUpdate(moved, retry);
+        assert.equal(recoverUpdate(moved), 'clean');
+        assert.equal(read('app/server.mjs'), 'new server');
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
 test('Updates reject a linked target before making the first change', async () => {
     const root = temp();
     try {
@@ -280,6 +331,57 @@ test('Legacy migration retains library fields, users/history/media/Python and re
         fs.rmSync(root, { recursive: true, force: true });
     }
 });
+test('Split song data survives migration, first launch and reopening a moved copy', async () => {
+    const root = temp();
+    const saved = process.env.SINGROOM_USER_DATA;
+    delete process.env.SINGROOM_USER_DATA;
+    try {
+        const legacy = path.join(root, '旧環境', 'SINGROOM'),
+            out = path.join(root, '新しい 環境');
+        const file = path.join(legacy, 'data/library.json');
+        const lib = {
+            songs: [
+                {
+                    id: 'piece',
+                    title: '移行試験',
+                    type: 'file',
+                    url: '/media/song.wav',
+                    duration: 600,
+                    lyricText: '  未来  \n',
+                    cues: [{ text: '未来', start: 598, end: 599.8, part: 'heart' }],
+                    notes: [{ start: 598, end: 598.45, midi: 57 }],
+                },
+            ],
+            settings: { language: 'en', standbyBgms: [{ url: '/media/song.wav', volume: 0.3 }] },
+            history: [{ songId: 'piece', userId: 'u' }],
+            users: [{ id: 'u', name: '利用者', favorites: ['piece'] }],
+        };
+        write(legacy, 'media/song.wav', 'audio');
+        write(legacy, 'data/library.json', JSON.stringify(lib));
+        writeLibrary(file, lib);
+        const expected = readLibrary(file);
+        assert.equal(expected.songs[0].notes[0].midi, 57);
+        const pkg = await release(root);
+        const parts = path.join(legacy, 'Songs');
+        fs.renameSync(parts, parts + '-missing');
+        await assert.rejects(migrateLegacy(legacy, pkg, out), /Songs/);
+        assert.equal(fs.existsSync(out), false);
+        fs.renameSync(parts + '-missing', parts);
+        await migrateLegacy(legacy, pkg, out);
+        const user = prepareUserData(path.join(out, 'app'));
+        assert.deepEqual(readLibrary(path.join(user, 'data/library.json')), expected);
+        const moved = path.join(root, '移動後');
+        fs.renameSync(out, moved);
+        const reopened = prepareUserData(path.join(moved, 'app'));
+        assert.deepEqual(readLibrary(path.join(reopened, 'data/library.json')), expected);
+        assert.equal(fs.readFileSync(path.join(reopened, 'media/song.wav'), 'utf8'), 'audio');
+        assert.deepEqual(readLibrary(file), expected);
+    } finally {
+        if (saved !== undefined) process.env.SINGROOM_USER_DATA = saved;
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});
+
 test('Update API is local-only, reports layout/version, and blocks inspection while songs or reservations are active', async () => {
     const root = temp();
     try {

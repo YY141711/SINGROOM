@@ -47,6 +47,9 @@ let melodyOriginal = [],
     referenceRevision = 0,
     referenceLoading = Promise.resolve();
 let original = null,
+    acceptedScoreFile = null,
+    sourceTrack = null,
+    pendingScore = null,
     tracks = [],
     cues = [],
     resetConfirmation = false,
@@ -83,6 +86,7 @@ export function openEditor(song = null) {
     if (pitchAnalysis?.url) $('melodyCurve').href = pitchAnalysis.url;
     deletedCue = null;
     form.reset();
+    acceptedScoreFile = pendingScore = null;
     updateMelodyInput();
     tracks = [];
     melodyOriginal = structuredClone(
@@ -241,20 +245,28 @@ $('makeReadings').onclick = async () => {
     toast(uiText('editor.da5b26d1cc8d'));
 };
 $('scoreFile').onchange = async () => {
-    referenceRevision++;
-    tracks = [];
+    const f = $('scoreFile').files[0];
+    if (!f) return;
+    const token = (pendingScore = Symbol());
+    const current = () => pendingScore === token && $('addDialog').open;
     try {
-        const f = $('scoreFile').files[0];
-        if (!f) return;
         const b = await f.arrayBuffer();
-        tracks = await melodyTracks(b, f.name, (text) =>
+        if (!current()) return;
+        const incoming = await melodyTracks(b, f.name, (text) =>
             api('/api/import/ustx', {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain' },
                 body: text,
             }),
         );
-        if (!tracks.length) throw Error(uiText('editor.383434e096ac'));
+        if (!current()) return;
+        if (!incoming.length) throw Error(uiText('editor.383434e096ac'));
+        referenceRevision++;
+        tracks = incoming;
+        acceptedScoreFile = f;
+        sourceTrack = { trackIndex: 0, trackName: incoming[0].name };
+        generatedScore = null;
+        $('removeScore').checked = false;
         pitchAnalysis = null;
         $('melodyCurve').hidden = true;
         melodyOriginal = tracks[0].notes.map((n) => ({
@@ -275,8 +287,14 @@ $('scoreFile').onchange = async () => {
             )
             .join('');
     } catch (e) {
-        $('scoreFile').value = '';
+        if (!current()) return;
+        const previous = new DataTransfer();
+        if (acceptedScoreFile) previous.items.add(acceptedScoreFile);
+        $('scoreFile').files = previous.files;
+        $('scoreFile').dispatchEvent(new Event('input', { bubbles: true }));
         toast(e.message);
+    } finally {
+        if (current()) pendingScore = null;
     }
 };
 function setLyrics(text, source) {
@@ -402,6 +420,7 @@ async function getSource() {
 }
 form.onsubmit = async (e) => {
     e.preventDefault();
+    if (pendingScore) return toast(uiText('editor.waitScore'));
     const button = e.submitter;
     button.disabled = true;
     $('addError').textContent = '';
@@ -554,9 +573,9 @@ form.onsubmit = async (e) => {
         }
         if (generatedScore) s.scoreSource = generatedScore;
         if ($('removeScore').checked) s.scoreSource = null;
-        else if ($('scoreFile').files[0]) {
-            const f = $('scoreFile').files[0];
-            s.scoreSource = { url: await upload(f), name: f.name };
+        else if (acceptedScoreFile) {
+            const f = acceptedScoreFile;
+            s.scoreSource = { url: await upload(f), name: f.name, ...sourceTrack };
         }
         s.furigana = $('furigana').checked;
         if (s.cues.length) {
@@ -591,6 +610,7 @@ form.onsubmit = async (e) => {
     }
 };
 $('addDialog').addEventListener('close', () => {
+    acceptedScoreFile = pendingScore = null;
     $('vocalPreview').pause();
     $('originalVocalPreview').pause();
     $('instrumentalPreview').pause();
@@ -677,8 +697,13 @@ function editingNotes() {
               end: n.end + offset - (original?.scoreOffset || 0),
           }));
 }
-function setNotes(notes) {
-    $('scoreFile').value = '';
+function setNotes(notes, keepSource = false) {
+    pendingScore = null;
+    if (!keepSource) {
+        acceptedScoreFile = null;
+        $('scoreFile').value = '';
+        $('scoreFile').dispatchEvent(new Event('input', { bubbles: true }));
+    }
     tracks = [{ name: uiText('editor.6327697702c7'), notes }];
     $('scoreOffset').value = 0;
     $('track').innerHTML =
@@ -717,12 +742,13 @@ configureTimeline({
     alignmentConfig: editorAlignmentConfig,
     cues: () => cues,
     apply: (ns, cs, ref, metadata) => {
-        if (ref && JSON.stringify(ref) !== JSON.stringify(melodyOriginal)) {
+        const replaced = ref && JSON.stringify(ref) !== JSON.stringify(melodyOriginal);
+        if (replaced) {
             pitchAnalysis = null;
             $('melodyCurve').hidden = true;
         }
-        setNotes(ns);
-        generatedScore = { generated: true };
+        setNotes(ns, !replaced);
+        if (replaced) generatedScore = { generated: true };
         cues = cs;
         melodyOriginal = structuredClone(ref || melodyOriginal);
         alignmentMetadata = metadata === undefined ? alignmentMetadata : metadata;
@@ -745,6 +771,8 @@ $('generateRuby').onclick = async () => {
 $('timelineRubyGenerate').onclick = () => runAlignment('tokenize');
 async function vocalAnalysis(operation) {
     if (analysisJob) return toast(uiText('editor.57cb1ee5fac7'));
+    const experimentalBoundaries =
+        operation === 'melody' && $('melodyBoundaryMethod').value === 'experimental';
     if (
         operation === 'melody' &&
         editingNotes().length &&
@@ -765,6 +793,7 @@ async function vocalAnalysis(operation) {
                 device: $('alignDevice').value,
                 threshold: Number($('melodyThreshold').value),
                 melody_engine: $('melodyEngine').value,
+                ...(experimentalBoundaries ? { melody_boundaries: 'experimental' } : {}),
                 input_mode: $('melodyInputMode').value,
                 compare_original: $('melodyCompareOriginal').checked,
                 analysis_range:
@@ -1031,7 +1060,9 @@ $('okmFile').onchange = async () => {
 };
 
 $('track').onchange = () => {
-    if (tracks.length && $('scoreFile').files[0]) {
+    if (tracks.length && acceptedScoreFile && tracks.length > 1) {
+        const trackIndex = Number($('track').value);
+        sourceTrack = { trackIndex, trackName: tracks[trackIndex].name };
         referenceRevision++;
         melodyOriginal = structuredClone(editingNotes());
     }
@@ -1060,7 +1091,15 @@ async function loadReference(song) {
             }),
         );
         if (token !== editorSerial || revision !== referenceRevision) return;
-        const named = ts.find((t) => t.name === song.scoreSource.trackName),
+        const index = song.scoreSource.trackIndex,
+            indexed = Number.isInteger(index) ? ts[index] : null,
+            names = ts.filter((t) => t.name === song.scoreSource.trackName),
+            named =
+                indexed?.name === song.scoreSource.trackName
+                    ? indexed
+                    : names.length === 1
+                      ? names[0]
+                      : null,
             match = ts.filter((t) => t.notes.length === song.notes?.length);
         if (ts.length > 1 && !named && match.length !== 1) {
             toast(uiText('editor.c740308a80d8'));

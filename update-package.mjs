@@ -4,10 +4,12 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
-import yauzl from 'yauzl';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 export const USER_DIRS = [
     'UserData',
+    'Songs',
     'data',
     'media',
     'backgrounds',
@@ -70,6 +72,7 @@ export async function extractZip(
 ) {
     if (fs.existsSync(stage)) throw Error('展開先は新しいフォルダにしてください');
     fs.mkdirSync(stage, { recursive: true });
+    const { default: yauzl } = await import('yauzl');
     const zip = await new Promise((resolve, reject) =>
         yauzl.open(
             file,
@@ -163,7 +166,7 @@ export function codePath(rel) {
     if (!rel.startsWith('app/')) return false;
     const p = rel.slice(4),
         parts = p.split('/');
-    if (USER_DIRS.includes(parts[0])) return false;
+    if (USER_DIRS.some((dir) => dir.toLowerCase() === parts[0].toLowerCase())) return false;
     if (parts[0] === 'runtime') return ['runtime/node.exe', 'runtime/LICENSE.txt'].includes(p);
     if (parts.length > 1)
         return (
@@ -256,8 +259,80 @@ export async function installRelease(release, destination) {
     for (const name of USER_DIRS)
         fs.mkdirSync(path.join(destination, 'app', name), { recursive: true });
 }
+// Keep the boot files usable even if the updater is terminated mid-copy.
+function replaceFile(dest, data) {
+    const temp = path.join(path.dirname(dest), '.singroom-' + randomUUID() + '.tmp');
+    try {
+        fs.writeFileSync(temp, data, { flag: 'wx', flush: true });
+        fs.renameSync(temp, dest);
+    } finally {
+        if (fs.existsSync(temp)) fs.unlinkSync(temp);
+    }
+}
+const digest = (data) => createHash('sha256').update(data).digest('hex');
+const pendingFile = (install) => safeTarget(install, '.singroom-update/pending.json');
+const bootOrder = (rel) =>
+    rel === 'app/update-package.mjs' ? 0 : rel === 'app/launch.ps1' ? 1 : 2;
+
+export function completeUpdate(install, backup) {
+    const file = pendingFile(install);
+    if (!fs.existsSync(file)) return;
+    const marker = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (marker.job !== path.basename(path.dirname(backup))) throw Error('Update job mismatch');
+    fs.unlinkSync(file);
+}
+
+export function recoverUpdate(install) {
+    const file = pendingFile(install);
+    if (!fs.existsSync(file)) return 'clean';
+    const marker = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (
+        !/^[a-f0-9-]{36}$/i.test(marker.job) ||
+        !Number.isSafeInteger(marker.pid) ||
+        marker.pid <= 0 ||
+        !/^[a-f0-9]{64}$/.test(marker.sha256)
+    )
+        throw Error('Invalid update marker');
+    try {
+        process.kill(marker.pid, 0);
+        return 'busy';
+    } catch (error) {
+        if (error.code !== 'ESRCH') throw error;
+    }
+    const backup = safeTarget(install, '.singroom-update/' + marker.job + '/backup');
+    restoreRelease(install, backup, marker.sha256);
+    const result = safeTarget(install, 'UserData/data/update-result.json');
+    fs.mkdirSync(path.dirname(result), { recursive: true });
+    replaceFile(
+        result,
+        JSON.stringify({
+            state: 'error',
+            restored: true,
+            backup,
+            date: new Date().toISOString(),
+            error: '更新が中断されたため以前のバージョンを復元しました。',
+        }),
+    );
+    completeUpdate(install, backup);
+    return 'restored';
+}
+
+if (
+    process.argv[2] === '--recover' &&
+    process.argv[1] &&
+    path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+    const status = recoverUpdate(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
+    if (status === 'busy') process.exitCode = 2;
+}
+
 // All originals are backed up before the first replacement. User directories never enter this journal.
-export async function applyRelease(release, install, backup, { beforeCopy = () => {} } = {}) {
+export async function applyRelease(
+    release,
+    install,
+    backup,
+    { beforeCopy = () => {}, protectRestart = false } = {},
+) {
     const entries = [...release.manifest.files, { path: 'app/release.json' }];
     const oldManifest = path.join(install, 'app/release.json');
     if (fs.existsSync(oldManifest)) {
@@ -266,7 +341,16 @@ export async function applyRelease(release, install, backup, { beforeCopy = () =
             if (codePath(item.path) && !entries.some((e) => e.path === item.path))
                 entries.push({ path: item.path, remove: true });
     }
+    entries.sort((a, b) => bootOrder(a.path) - bootOrder(b.path));
     const originals = [];
+    const job = path.basename(path.dirname(backup));
+    if (
+        protectRestart &&
+        (!/^[a-f0-9-]{36}$/i.test(job) ||
+            safeTarget(install, '.singroom-update/' + job + '/backup') !== path.resolve(backup) ||
+            fs.existsSync(pendingFile(install)))
+    )
+        throw Error('未完了の更新があります。再起動してください。');
     if (fs.existsSync(backup)) throw Error('バックアップ先が既に存在します');
     fs.mkdirSync(backup, { recursive: true });
     for (const item of entries) {
@@ -278,10 +362,22 @@ export async function applyRelease(release, install, backup, { beforeCopy = () =
         if (exists) {
             const saved = safeTarget(backup, item.path);
             fs.mkdirSync(path.dirname(saved), { recursive: true });
-            fs.copyFileSync(dest, saved);
+            const bytes = fs.readFileSync(dest);
+            originals.at(-1).sha256 = digest(bytes);
+            fs.writeFileSync(saved, bytes, { flag: 'wx', flush: true });
         }
     }
-    fs.writeFileSync(path.join(backup, 'journal.json'), JSON.stringify(originals, null, 2));
+    const journal = JSON.stringify(originals, null, 2);
+    replaceFile(path.join(backup, 'journal.json'), journal);
+    if (protectRestart)
+        replaceFile(
+            pendingFile(install),
+            JSON.stringify({
+                job,
+                pid: process.pid,
+                sha256: digest(journal),
+            }),
+        );
     try {
         for (const item of entries) {
             beforeCopy(item);
@@ -295,23 +391,41 @@ export async function applyRelease(release, install, backup, { beforeCopy = () =
                     ? release.manifestFile
                     : safeTarget(release.base, item.path);
             fs.mkdirSync(path.dirname(dest), { recursive: true });
-            fs.copyFileSync(source, dest);
+            replaceFile(dest, fs.readFileSync(source));
         }
     } catch (error) {
         restoreRelease(install, backup);
+        if (protectRestart) completeUpdate(install, backup);
         throw error;
     }
     return { version: release.manifest.version, backup };
 }
-export function restoreRelease(install, backup) {
-    const journal = JSON.parse(fs.readFileSync(path.join(backup, 'journal.json'), 'utf8'));
+export function restoreRelease(install, backup, checksum) {
+    const bytes = fs.readFileSync(safeTarget(backup, 'journal.json'));
+    if (checksum && digest(bytes) !== checksum) throw Error('復元記録が破損しています');
+    const journal = JSON.parse(bytes);
+    // Validate every original before changing even one file. Old manual backups lack hashes.
     for (const item of journal) {
-        if (item.path !== 'app/release.json' && !codePath(item.path))
+        if (
+            typeof item.exists !== 'boolean' ||
+            (item.path !== 'app/release.json' && !codePath(item.path))
+        )
             throw Error('復元情報が不正です');
+        safeTarget(install, item.path);
+        if (item.exists) {
+            const saved = safeTarget(backup, item.path);
+            if (
+                !fs.statSync(saved).isFile() ||
+                ((checksum || item.sha256) && digest(fs.readFileSync(saved)) !== item.sha256)
+            )
+                throw Error('バックアップが破損しています');
+        }
+    }
+    for (const item of journal.sort((a, b) => bootOrder(b.path) - bootOrder(a.path))) {
         const dest = safeTarget(install, item.path);
         if (item.exists) {
             fs.mkdirSync(path.dirname(dest), { recursive: true });
-            fs.copyFileSync(safeTarget(backup, item.path), dest);
+            replaceFile(dest, fs.readFileSync(safeTarget(backup, item.path)));
         } else if (fs.existsSync(dest)) fs.unlinkSync(dest);
     }
 }
@@ -338,6 +452,24 @@ export async function migrateLegacy(
         typeof db.settings !== 'object'
     )
         throw Error('旧ライブラリーの形式が不正です');
+    // 曲別保存ではライブラリーだけをコピーしても再生・編集できない。
+    for (const song of db.songs) {
+        if (!song.localData) continue;
+        const { version, revision } = song.localData;
+        if (version !== 1 || !/^[\w-]{1,100}$/.test(song.id) || !/^[\w-]{1,100}$/.test(revision))
+            throw Error('未対応の曲別保存形式です。移行元のバージョンを確認してください。');
+        for (const name of ['media.local.json', 'lyrics.local', 'pitch.local', 'karaoke.okm']) {
+            const file = safeTarget(oldRoot, 'Songs/' + song.id + '/' + revision + '/' + name);
+            if (!fs.existsSync(file) || !fs.statSync(file).isFile())
+                throw Error(
+                    '曲別データが不足しています。Songs を含めてください（' +
+                        song.id +
+                        ' / ' +
+                        name +
+                        '）',
+                );
+        }
+    }
     await installRelease(release, destination);
     let copied = 0;
     async function copyTree(src, rel) {

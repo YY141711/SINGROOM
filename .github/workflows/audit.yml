@@ -15,8 +15,10 @@ jobs:
             - run: npm test
             - run: npm audit --omit=dev
             - run: npm run build:release -- --source-only
+              env:
+                  SINGROOM_BUILD_OUTPUT: ${{ runner.temp }}/singroom-reviewed-release
             - uses: actions/upload-artifact@v4
               with:
                   name: reviewed-source
-                  path: ../SINGROOM-v*-source.zip
+                  path: ${{ runner.temp }}/singroom-reviewed-release/SINGROOM-v*-source.zip
                   if-no-files-found: error

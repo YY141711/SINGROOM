@@ -36,6 +36,7 @@ for (const [id, label] of selectors) {
               : uiText('file-choices.8c8ae87cb98c');
     };
     input.addEventListener('change', render);
+    input.addEventListener('input', render);
     items.set(id, {
         ...item,
         render: (update) => {

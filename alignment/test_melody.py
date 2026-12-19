@@ -5,6 +5,16 @@ from melody import notes_from_frames, midi_bytes
 
 
 class MelodyTests(unittest.TestCase):
+    def test_short_terminal_syllable_needs_a_stable_pitch_and_confidence(self):
+        def run(length, confidence, jump):
+            f = [220] * 30 + [220 * 2 ** (jump / 12)] * length + [0] * 8
+            c = [1] * 30 + [confidence] * length + [0] * 8
+            return notes_from_frames(f, c, [0.2] * len(f), minimum=0.04)
+
+        self.assertEqual([n["midi"] for n in run(4, 1, 3)], [57, 60])
+        for args in [(3, 1, 3), (4, 0.6, 3), (4, 1, 12), (4, 1, 1)]:
+            self.assertEqual(len(run(*args)), 1)
+
     def test_voiced_note_rest_and_confidence(self):
         f = np.full(100, 220.0)
         c = np.full(100, 0.95)

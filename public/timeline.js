@@ -98,23 +98,25 @@ const scale = () => Number($('timelineZoom').value),
             10,
         ),
     duration = () => Math.max(contentDuration(), pendingMelodyEnd());
-const cueLane = (i) => captionLanes(cues)[i] || 0,
-    cueRows = () => Math.max(1, ...captionLanes(cues).map((x) => x + 1)),
+// 計算結果は同期描画の間だけ共有し、ドラッグやUndo後に古い配置を残さない。
+let drawingLayout;
+function measurePitch() {
+    let low = 60,
+        high = 60;
+    for (const list of [notes, pendingNotes]) {
+        for (const note of list) {
+            low = Math.min(low, note.midi);
+            high = Math.max(high, note.midi);
+        }
+    }
+    return { bottom: low - 3, step: Math.min(8, 110 / (high - low + 6)) };
+}
+const cueLane = (i) => (drawingLayout?.lanes ?? captionLanes(cues))[i] || 0,
+    cueRows = () => drawingLayout?.rows ?? Math.max(1, ...captionLanes(cues).map((x) => x + 1)),
     extraHeight = () => (cueRows() - 1) * 70,
     cueY = (i) => (isRowReset(cues[i]) ? 78 : 100 + cueLane(i) * 70);
-const pitchBottom = () =>
-        Math.min(...notes.map((n) => n.midi), ...pendingNotes.map((n) => n.midi), 60) - 3,
-    pitchStep = () =>
-        Math.min(
-            8,
-            110 /
-                Math.max(
-                    6,
-                    Math.max(...notes.map((n) => n.midi), ...pendingNotes.map((n) => n.midi), 60) -
-                        pitchBottom() +
-                        3,
-                ),
-        ),
+const pitchBottom = () => (drawingLayout ?? measurePitch()).bottom,
+    pitchStep = () => (drawingLayout ?? measurePitch()).step,
     pitchY = (m) => 280 + extraHeight() - (m - pitchBottom()) * pitchStep();
 const objectWidth = (kind, n) =>
     kind === 'cue' && isRowReset(n) ? 96 : Math.max(3, (n.end - n.start) * scale());
@@ -153,6 +155,16 @@ function timelineGrid(width) {
     return html + '</g>';
 }
 function draw() {
+    const prior = drawingLayout;
+    const lanes = captionLanes(cues);
+    drawingLayout = { lanes, rows: Math.max(1, ...lanes.map((x) => x + 1)), ...measurePitch() };
+    try {
+        drawTimeline();
+    } finally {
+        drawingLayout = prior;
+    }
+}
+function drawTimeline() {
     syncSelectionFields();
     syncImportPreview();
     if (!$('timelineSyncPanel').hidden) refreshAnalysis();
@@ -170,7 +182,7 @@ function draw() {
     svg.dataset.noteStart = String(170 + extraHeight());
     let html = timelineGrid(width);
     const tick = px >= 160 ? 0.5 : px >= 60 ? 1 : 5;
-    for (let t = 0; t < duration(); t += tick)
+    for (let t = 0, end = duration(); t < end; t += tick)
         html +=
             '<text class="timeline-time-label" x="' +
             t * px +
@@ -940,8 +952,54 @@ function syncSelectionFields() {
         $('timelineRubyPreview').hidden = false;
     }
 }
+// 表示順が開始時刻と異なる場合や同時発音でも、元配列の順番を変えない。
+function adjacentIndex(kind, direction) {
+    const items = kind === 'note' ? notes : cues;
+    const current = selected?.kind === kind ? selected.index : -1;
+    const at = items[current]?.start ?? previewTime();
+    let target = -1;
+    for (let i = 0; i < items.length; i++) {
+        const delta = items[i].start - at;
+        if (
+            delta * direction < 0 ||
+            (delta === 0 && current >= 0 && (i - current) * direction <= 0)
+        )
+            continue;
+        if (target < 0 || (items[i].start - items[target].start || i - target) * direction < 0)
+            target = i;
+    }
+    return target;
+}
+export function jumpToTimelineItem(kind, direction) {
+    const items = kind === 'note' ? notes : cues;
+    const target = adjacentIndex(kind, direction);
+    if (target < 0) return;
+    multi = [];
+    choose(kind, target);
+    seek(items[target].start);
+    draw();
+    updateHistory();
+    const viewport = $('timelineViewport');
+    viewport.scrollLeft = Math.max(0, items[target].start * scale() - viewport.clientWidth * 0.22);
+    const svg = $(
+        kind === 'note' && !$('timelineNoteViewport').hidden ? 'timelineNoteSvg' : 'timelineSvg',
+    );
+    svg.querySelector('[data-kind="' + kind + '"][data-index="' + target + '"]')?.scrollIntoView({
+        block: 'nearest',
+        inline: 'nearest',
+    });
+}
 function updateHistory() {
+    const dialog = $('timelineDialog');
+    if (dialog.dispatchEvent) dialog.dispatchEvent(new Event('timelinechange'));
     syncSelectionFields();
+    for (const button of dialog.querySelectorAll?.('[data-jump-kind]') || []) {
+        const items = button.dataset.jumpKind === 'note' ? notes : cues;
+        button.disabled =
+            !items.length ||
+            (selected?.kind === button.dataset.jumpKind &&
+                adjacentIndex(button.dataset.jumpKind, Number(button.dataset.jumpDirection)) < 0);
+    }
     $('timelineUndo').disabled = !history.undoStack.length;
     $('timelineRedo').disabled = !history.redoStack.length;
     $('timelineSelection').textContent = multi.length

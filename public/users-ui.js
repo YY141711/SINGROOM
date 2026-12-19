@@ -60,8 +60,10 @@ function renderDetail() {
     }
     const settingsButton = $('userDetailSettings');
     settingsButton?.remove();
-    const previous = $('profileView')?.value || 'recommendations',
-        history = userHistory(db.history, u.id),
+    const detail = $('userDetail');
+    const previous = detail.dataset.user === u.id ? $('profileView')?.value : null;
+    detail.dataset.user = u.id;
+    const history = userHistory(db.history, u.id),
         range = userRange(history);
     $('userDetail').innerHTML =
         '<img class="user-icon" src="' +
@@ -103,7 +105,7 @@ function renderDetail() {
                     '</b><small>' +
                     esc(h.artist || '') +
                     ' · ' +
-                    new Date(h.date).toLocaleDateString('ja-JP') +
+                    new Date(h.date).toLocaleDateString(document.documentElement.lang) +
                     ' · ' +
                     (h.results
                         ?.filter((r) => r.result?.valid)
@@ -131,7 +133,13 @@ function renderDetail() {
             )
             .join('') || uiText('users-ui.cafa03f15941');
     $('userDetail').append(favoriteRoot);
-    $('profileView').value = previous;
+    $('profileView').value = previous || 'recommendations';
+    for (const id of ['profileHistoryList', 'profileRecommendedList']) {
+        if (!$(id).children.length)
+            $(id).innerHTML = uiText(
+                id === 'profileHistoryList' ? 'app.52f30b782ace' : 'touch.noSuggestions',
+            );
+    }
     $('profileView').onchange = () => {
         $('profileRecommendedList').hidden = $('profileView').value !== 'recommendations';
         $('profileHistoryList').hidden = $('profileView').value !== 'history';
@@ -168,6 +176,7 @@ function renderDetail() {
         };
         buttons.append(button);
         button.classList.toggle('selected', option.value === viewSelect.value);
+        button.setAttribute('aria-pressed', String(option.value === viewSelect.value));
     }
     viewSelect.hidden = true;
     viewSelect.after(buttons);
@@ -184,6 +193,7 @@ function renderDetail() {
             content.append(node);
         else aside.append(node);
     }
+    content.prepend(buttons);
     if (settingsButton) aside.append(settingsButton);
     $('userDetail').replaceChildren(aside, content);
 }
@@ -209,8 +219,10 @@ $('usersButton').onclick = () => {
     renderPage();
     showView('users');
 };
-$('userDetailBack').onclick = () => showView('users');
-$('userDetailBack').hidden = true;
+$('userDetailBack').onclick = () => {
+    showView('users');
+    [...$('userCards').children].find((card) => card.dataset.userDetail === editing)?.focus();
+};
 $('userDetailSettings').onclick = () => {
     renderSettings();
     $('newProfileName').parentElement.hidden = true;

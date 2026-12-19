@@ -274,7 +274,15 @@ export function evaluate(frames, notes, key = 0, octaves = true, options = {}) {
             version: 3,
             policy,
             songRange,
-            scoringPipeline: 'reference-370',
+            scoringPipeline: options.centeredPitch ? 'reference-370-centered-2' : 'reference-370',
+            ...(options.noisePitchScreen ? { noisePitchScreen: options.noisePitchScreen } : {}),
+            ...(options.leakWindows ? { accompanimentLeakWindows: options.leakWindows } : {}),
+            ...(options.leakPitchGuard
+                ? {
+                      accompanimentPitchGuard: 1,
+                      accompanimentPitchRejects: options.leakPitchRejects || 0,
+                  }
+                : {}),
             reason: notes.some((n) => scorableReference(n, policy.referenceConfidence))
                 ? 'voice'
                 : 'reference-confidence',
@@ -320,6 +328,15 @@ export function evaluate(frames, notes, key = 0, octaves = true, options = {}) {
         if (!neutral.has(f)) allBins[i].push(f);
         if (Number.isFinite(f.midi) && (f.confidence ?? 1) >= 0.75) bins[i].push(f);
     }
+    // Reward a continuous approach to the target rather than isolated jumps.
+    function motionQuality(points, direction) {
+        let smooth = 0;
+        for (let i = 1; i < points.length; i++) {
+            const step = direction * (points[i].midi - points[i - 1].midi);
+            if (points[i].t - points[i - 1].t <= 0.12 && step >= -0.06 && step <= 0.8) smooth++;
+        }
+        return smooth / (points.length - 1);
+    }
     let scoops = 0,
         turns = 0,
         falls = 0,
@@ -350,6 +367,7 @@ export function evaluate(frames, notes, key = 0, octaves = true, options = {}) {
             scoops++;
             events.push({
                 type: 'scoop',
+                quality: motionQuality(head, 1) * (1 - Math.abs(head.at(-1).midi - target)),
                 time: head.at(-1).t,
                 midi: head.at(-1).midi,
                 noteIndex: ni,
@@ -372,6 +390,7 @@ export function evaluate(frames, notes, key = 0, octaves = true, options = {}) {
             falls++;
             events.push({
                 type: 'fall',
+                quality: motionQuality(ending, -1) * Math.min(1, anchor.length / 5),
                 time: ending.at(-1).t,
                 midi: ending.at(-1).midi,
                 noteIndex: ni,
@@ -381,7 +400,12 @@ export function evaluate(frames, notes, key = 0, octaves = true, options = {}) {
             const phraseEntry = ni === 0 || n.start - notes[ni - 1].end > 0.15;
             const onset =
                 phraseEntry &&
-                options.onsets?.find((t) => t >= n.start - 0.4 && t <= n.start + 0.4);
+                options.onsets?.reduce((best, t) => {
+                    const distance = Math.abs(t - n.start);
+                    return distance <= 0.4 && (best === null || distance < Math.abs(best - n.start))
+                        ? t
+                        : best;
+                }, null);
             const first = a[0];
             const delay = Number.isFinite(onset)
                 ? onset - n.start
@@ -442,23 +466,45 @@ export function evaluate(frames, notes, key = 0, octaves = true, options = {}) {
             turns++;
             events.push({
                 type: 'turn',
+                quality:
+                    Math.max(0, 1 - Math.abs(tail.at(-1).midi - target)) * Math.min(1, 2 / depth),
                 time: tail[Math.floor(tail.length / 2)].t,
                 midi: target + center,
                 noteIndex: ni,
             });
         }
-        if (n.end - n.start >= 1.5 && a.at(-1).t - a[0].t >= 1.2)
+        if (n.end - n.start >= 1.5 && a.at(-1).t - a[0].t >= 1.2) {
+            // Judge a regular vibrato by its centre and residual instability.
+            const error = periodic
+                ? Math.abs(center) + periodic.residualSpread
+                : avg(a.map((f) => Math.max(0.12, Math.abs(f.midi - f.target))));
             longs.push(
-                (clamp(
-                    avg(a.map((f) => 100 - Math.max(0, Math.abs(f.midi - f.target) - 0.12) * 40)),
-                ) *
-                    a.length) /
+                (clamp(100 - Math.max(0, error - 0.12) * 40) * a.length) /
                     Math.max(1, observed.length),
             );
+        }
     }
-    const levels = voiced.map((f) => f.rms).sort((a, b) => a - b),
+    const ornaments = events.reduce((sum, event) => {
+        if (event.type === 'vibrato') return sum;
+        const weight = event.type === 'turn' ? 3 : 2;
+        return sum + weight * event.quality;
+    }, 0);
+    const phrases = phraseDiagnostics(all, notes, policy);
+    const phraseLevels = phrases
+        .filter((p) => p.coverage >= 0.5 && p.medianRms !== null)
+        .map((p) => p.medianRms)
+        .sort((a, b) => a - b);
+    const phraseContrastDb =
+        phraseLevels.length >= 3
+            ? 20 *
+              Math.log10(
+                  phraseLevels[Math.floor(phraseLevels.length * 0.8)] /
+                      phraseLevels[Math.floor(phraseLevels.length * 0.2)],
+              )
+            : null;
+    const levels = voiced.map((f) => (Number.isFinite(f.rms) ? f.rms : 0)).sort((a, b) => a - b),
         rmsFloor = Math.max(1e-8, (levels[Math.floor(levels.length * 0.9)] || 0) * 0.01),
-        dynamic = clamp(
+        globalDynamic = clamp(
             20 *
                 Math.log10(
                     (levels[Math.floor(levels.length * 0.9)] + rmsFloor) /
@@ -466,14 +512,15 @@ export function evaluate(frames, notes, key = 0, octaves = true, options = {}) {
                 ) *
                 5,
         ),
+        dynamic =
+            phraseContrastDb === null
+                ? globalDynamic
+                : globalDynamic * 0.75 + clamp(phraseContrastDb * 10) * 0.25,
         stability = stable.length ? avg(stable) : null,
         longTone = longs.length ? avg(longs) : null,
         technique = vibratos.length ? avg(vibratos.map((v) => v.quality)) : null,
         rhythm = rhythms.length ? avg(rhythms) : null,
-        expression = clamp(
-            dynamic * 0.75 +
-                Math.min(25, scoops * 2 + turns * 3 + falls * 2 + (technique ?? 0) * 0.15),
-        ),
+        expression = clamp(dynamic * 0.75 + Math.min(25, ornaments + (technique ?? 0) * 0.15)),
         vibratoLongTone =
             longTone === null
                 ? technique
@@ -487,11 +534,15 @@ export function evaluate(frames, notes, key = 0, octaves = true, options = {}) {
             ...(rhythm === null ? [] : [[rhythm, 0.1]]),
             ...(vibratoLongTone === null ? [] : [[vibratoLongTone, 0.1]]),
         ],
-        score = clamp(
+        rawScore = clamp(
             (components.reduce((s, [v, w]) => s + v * w, 0) /
                 components.reduce((s, [, w]) => s + w, 0)) *
                 (0.6 + 0.4 * coverage),
         );
+    // Ease low totals before AI credit. Fade out the lift for sparse evidence
+    // and near-zero scores so there is no guaranteed minimum for a few notes.
+    const evidence = Math.min(1, coverage / 0.1) * (1 - Math.exp(-rawScore / 14));
+    const score = rawScore + 0.56 * Math.max(0, 80 - rawScore) * evidence;
     const sorted = rawFrames
             .filter(
                 (f) =>
@@ -530,11 +581,19 @@ export function evaluate(frames, notes, key = 0, octaves = true, options = {}) {
     const delays = rhythmOffsets.sort((a, b) => a - b);
     return {
         version: 3,
-        scoringPipeline: 'reference-370',
+        scoringPipeline: options.centeredPitch ? 'reference-370-centered-2' : 'reference-370',
+        ...(options.noisePitchScreen ? { noisePitchScreen: options.noisePitchScreen } : {}),
+        ...(options.leakWindows ? { accompanimentLeakWindows: options.leakWindows } : {}),
+        ...(options.leakPitchGuard
+            ? {
+                  accompanimentPitchGuard: 1,
+                  accompanimentPitchRejects: options.leakPitchRejects || 0,
+              }
+            : {}),
         policy,
         octaveScoring: octaves,
         judgements,
-        phrases: phraseDiagnostics(all, notes, policy),
+        phrases,
         valid: true,
         score,
         accuracy,
@@ -550,6 +609,9 @@ export function evaluate(frames, notes, key = 0, octaves = true, options = {}) {
         vibratos,
         coverage,
         diagnostics: {
+            rawScore,
+            phraseContrastDb,
+            scoreScale: 'soft-low-v1',
             measuredFrames: voiced.length,
             observedFrames: all.length,
             briefUncertainFrames: grace,

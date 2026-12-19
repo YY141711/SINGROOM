@@ -16,10 +16,11 @@ export function queueEntry(value) {
                 : 0,
     };
 }
-export function moveReservation(queue, id, delta) {
+export function moveReservation(queue, id, delta, neighborId) {
     const i = queue.findIndex((e) => e.id === id),
         j = i + delta;
     if (i < 0 || ![-1, 1].includes(delta) || j < 0 || j >= queue.length) return false;
+    if (neighborId !== undefined && queue[j].id !== neighborId) return false;
     [queue[i], queue[j]] = [queue[j], queue[i]];
     return true;
 }

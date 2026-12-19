@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 export class GuideAudio {
-    constructor(ctx) {
+    constructor(ctx, output = ctx.destination) {
         this.ctx = ctx;
         this.osc = ctx.createOscillator();
         this.osc.type = 'triangle';
         this.gain = ctx.createGain();
         this.gain.gain.value = 0;
-        this.osc.connect(this.gain).connect(ctx.destination);
+        this.osc.connect(this.gain).connect(output);
         this.osc.start();
         this.last = null;
     }

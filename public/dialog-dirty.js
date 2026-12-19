@@ -38,9 +38,25 @@ export function dialogChanged(dialog) {
     return !s || s.controls !== controls(dialog) || s.extra !== extra(dialog);
 }
 export function watchDialog(dialog) {
+    if (['addDialog', 'settingsDialog', 'timelineDialog'].includes(dialog.id)) {
+        let timer;
+        const refresh = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                const indicator = dialog.querySelector('.editor-unsaved');
+                if (indicator && dialog.open) indicator.hidden = !dialogChanged(dialog);
+            }, 120);
+        };
+        for (const event of ['input', 'change', 'click', 'timelinechange'])
+            dialog.addEventListener(event, refresh);
+        document.getElementById('timelineDialog')?.addEventListener('close', refresh);
+    }
     new MutationObserver(() => {
-        if (dialog.open) markDialogClean(dialog);
-        else states.delete(dialog);
+        if (dialog.open) {
+            markDialogClean(dialog);
+            const indicator = dialog.querySelector('.editor-unsaved');
+            if (indicator) indicator.hidden = true;
+        } else states.delete(dialog);
     }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
     const prepare = () => {
         const s = states.get(dialog);

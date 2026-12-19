@@ -36,6 +36,12 @@ const reopen = document.getElementById('reopenWindows');
 const save = header.querySelector('#saveSettings') || header.querySelector('.primary');
 if (reopen) header.insertBefore(reopen, save || null);
 header.querySelector('[data-close="settingsDialog"]')?.remove();
+const unsaved = document.createElement('span');
+unsaved.className = 'editor-unsaved';
+unsaved.setAttribute('role', 'status');
+unsaved.hidden = true;
+unsaved.textContent = t('editor.unsaved');
+save.before(unsaved);
 function activate(selected) {
     for (const [index, group] of groups.entries()) {
         group.hidden = group !== selected;

@@ -31,6 +31,8 @@ import {
 } from './users-ui.js';
 import { animateResults } from './results.js';
 import { stopMicTest } from './mic-test.js';
+import { setupLeakCalibration } from './leak-calibration-ui.js';
+import { playbackEnvironment } from './accompaniment-leak.js';
 import { sortedSongs, searchPresentation, KANA_ROWS } from './room-model.js';
 import { configureSongPage, openSongPage, renderSongPage } from './song-page.js';
 import { refreshAssets, assetSettings } from './assets-ui.js';
@@ -76,6 +78,8 @@ let view = touch ? 'home' : 'remote',
     },
     kana = true,
     readingMigration = false;
+let lastQueueMarkup;
+let pendingAction = null;
 const player = touch
     ? null
     : new Player((s) => {
@@ -83,14 +87,15 @@ const player = touch
           updateState();
           channel.postMessage({ type: 'state', state: s });
       });
+setupLeakCalibration(player);
 window.addEventListener('unhandledrejection', (e) => {
     toast(e.reason?.message || String(e.reason));
     e.preventDefault();
 });
-let pendingAction = null;
 let commandChain = Promise.resolve();
 function executeCommand(cmd, value) {
-    if (cmd !== 'mix') return player.command(cmd, value).catch((e) => toast(e.message));
+    if (!['mix', 'playbackEnvironment'].includes(cmd))
+        return player.command(cmd, value).catch((e) => toast(e.message));
     commandChain = commandChain
         .then(() => player.command(cmd, value))
         .catch((e) => toast(e.message));
@@ -115,6 +120,12 @@ function dispatch(cmd, value) {
                 ? { songId: value, userId: currentUser() }
                 : { ...value, userId: currentUser() };
     if ($('actionConfirmDialog').open) return;
+    if (cmd === 'moveQueue') {
+        const index = state.queue.findIndex((entry) => entry.id === value.id);
+        const neighbor = state.queue[index + value.delta];
+        if (index < 0 || !neighbor) return toast(uiText('touch.queueChanged'), false);
+        value = { ...value, neighborId: neighbor.id, songId: state.queue[index].songId };
+    }
     pendingAction = { cmd, value };
     $('reservationUserLabel').hidden = cmd !== 'queue';
     $('reservationFavoriteLabel').hidden = cmd !== 'queue';
@@ -137,7 +148,9 @@ function dispatch(cmd, value) {
               (value?.key || 0) +
               (value?.priority ? uiText('app.2148df98eb5d') : '')
             : cmd === 'moveQueue'
-              ? uiText('app.761c5a61621a') +
+              ? (song?.title || '') +
+                ' · ' +
+                uiText('app.761c5a61621a') +
                 (value.delta < 0 ? uiText('app.7e9eed32355d') : uiText('app.22e150d7c29c')) +
                 uiText('app.106a2fbdd59b')
               : state.title || uiText('app.78c4fac6933b');
@@ -163,6 +176,7 @@ channel.onmessage = async ({ data: d }) => {
     if (d.type === 'command' && !touch) await executeCommand(d.cmd, d.value);
     if (d.type === 'hello' && !touch) player.publish();
     if (d.type === 'state' && touch) {
+        if (d.state.waitingForAudio && !state.waitingForAudio) toast(uiText('playback.waiting'));
         state = d.state;
         updateState();
     }
@@ -184,7 +198,7 @@ function updateState() {
         : uiText('app.2f3ee0fc0581');
     $('playState').textContent = {
         idle: uiText('app.2f3ee0fc0581'),
-        preparing: uiText('app.9e305eab23dd'),
+        preparing: state.waitingForAudio ? uiText('playback.waiting') : uiText('app.9e305eab23dd'),
         intro: uiText('app.03b8bef75d26'),
         playing: uiText('app.d89768c45701'),
         results: uiText('app.7db6c5deccd9'),
@@ -195,7 +209,7 @@ function updateState() {
     $('seek').max = state.duration || 100;
     if (document.activeElement !== $('seek')) $('seek').value = state.time || 0;
     $('key').textContent = state.key > 0 ? '+' + state.key : state.key;
-    $('queue').innerHTML =
+    const queueMarkup =
         state.queue
             .map(
                 (entry, i) =>
@@ -214,20 +228,56 @@ function updateState() {
                     '</small></span><button aria-label="' +
                     (i + 1) +
                     uiText('app.b771590cf49a') +
-                    entry.id +
+                    esc(entry.id) +
                     '" data-delta="-1" ' +
                     (!i ? 'disabled' : '') +
                     '>↑</button><button aria-label="' +
                     (i + 1) +
                     uiText('app.41d2a6d7f1cd') +
-                    entry.id +
+                    esc(entry.id) +
                     '" data-delta="1" ' +
                     (i === state.queue.length - 1 ? 'disabled' : '') +
                     '>↓</button><button data-remove="' +
-                    entry.id +
+                    esc(entry.id) +
                     uiText('app.6c446fd7e8bd'),
             )
             .join('') || uiText('app.775373b91dbc');
+    // 再生時刻の通知だけで予約操作のフォーカスを失わないようにする。
+    if (queueMarkup === lastQueueMarkup) return;
+    const move = pendingAction?.cmd === 'moveQueue' ? pendingAction.value : null;
+    const dialog = move ? $('actionConfirmDialog') : $('queueCancelDialog');
+    const pendingId = move?.id || cancelReservation;
+    if (pendingId && dialog.open) {
+        const index = state.queue.findIndex((entry) => entry.id === pendingId);
+        if (index < 0 || (move && state.queue[index + move.delta]?.id !== move.neighborId)) {
+            if (move) pendingAction = null;
+            else cancelReservation = null;
+            dialog.close();
+            toast(uiText('touch.queueChanged'), false);
+        }
+    }
+    const list = $('queue');
+    const active = list.contains(document.activeElement) ? document.activeElement : null;
+    const row = active?.closest('.queue-item');
+    const index = [...list.children].indexOf(row);
+    list.innerHTML = queueMarkup;
+    lastQueueMarkup = queueMarkup;
+    if (index < 0) return;
+    const id = active.dataset.move || active.dataset.remove;
+    const target = [...list.querySelectorAll('button:enabled')].find(
+        (button) =>
+            (button.dataset.move || button.dataset.remove) === id &&
+            button.dataset.delta === active.dataset.delta,
+    );
+    const fallback = list.children[Math.min(index, list.children.length - 1)];
+    const sameRow = [...list.querySelectorAll('[data-remove]')]
+        .find((button) => button.dataset.remove === id)
+        ?.closest('.queue-item');
+    (
+        target ||
+        (sameRow || fallback)?.querySelector('button:enabled') ||
+        document.querySelector('#touchNav [data-view="queue"]')
+    )?.focus();
 }
 function songCards(songs) {
     return (
@@ -322,16 +372,21 @@ function render() {
             songs.length + ' / ' + db.songs.length + uiText('app.1802ef74ff67');
         $('library').innerHTML = songCards(songs);
     }
+    const songIds = new Set(db.songs.map((song) => song.id));
     $('history').innerHTML =
         db.history
             .map(
                 (h, i) =>
-                    '<div class="history-row"><div><b>' +
+                    '<div class="history-row"><div>' +
+                    (songIds.has(h.songId)
+                        ? '<button class="history-title" data-history-song="' + esc(h.songId) + '">'
+                        : '<b>') +
                     esc(h.song) +
-                    '</b><small>' +
+                    (songIds.has(h.songId) ? '</button>' : '</b>') +
+                    '<small>' +
                     esc(h.artist || '') +
                     ' · ' +
-                    new Date(h.date).toLocaleString('ja-JP') +
+                    new Date(h.date).toLocaleString(document.documentElement.lang) +
                     '</small></div><button data-result="' +
                     i +
                     '">' +
@@ -339,8 +394,8 @@ function render() {
                         ? uiText('app.c7fae0b56a6c')
                         : uiText('app.64d93985350f')) +
                     '</button>' +
-                    (db.songs.some((s) => s.id === h.songId)
-                        ? '<button data-queue="' + h.songId + uiText('app.93570a48c460')
+                    (songIds.has(h.songId)
+                        ? '<button data-queue="' + esc(h.songId) + uiText('app.93570a48c460')
                         : '') +
                     '</div>',
             )
@@ -364,7 +419,37 @@ function navSelection() {
             view === 'discovery' && b.dataset.discovery === $('discoveryPage').dataset.kind,
         );
 }
+let songReturn = null;
+function listPosition() {
+    const list = $(keyboardOpen ? 'recommendationList' : 'library');
+    return { top: list.scrollTop, index: [...list.children].indexOf(document.activeElement) };
+}
+function restoreList(position) {
+    if (!position) return;
+    const list = $(keyboardOpen ? 'recommendationList' : 'library');
+    list.scrollTop = position.top;
+    list.children[position.index]?.focus({ preventScroll: true });
+}
+let returnToRow;
+function openListedSong(row, songId, back) {
+    const list = back === 'history' ? $('historyPanel') : row.parentElement;
+    returnToRow = { view: back, row, list, top: list.scrollTop };
+    openSongPage(songId, back);
+}
 function setView(v) {
+    if (v !== 'song' && returnToRow) {
+        const saved = returnToRow;
+        returnToRow = null;
+        if (view === 'song' && v === saved.view)
+            requestAnimationFrame(() => {
+                if (view !== v || !saved.row.isConnected) return;
+                saved.list.scrollTop = saved.top;
+                saved.row.focus({ preventScroll: true });
+            });
+    }
+    const returning = view === 'song' && v === 'search' && songReturn;
+    if (view === 'search' && v === 'song') songReturn = listPosition();
+    else if (v !== 'song') songReturn = null;
     view = v;
     $('scoringDialog').hidden = v !== 'scoring';
     const isHistory = v === 'history',
@@ -393,6 +478,7 @@ function setView(v) {
     for (const b of document.querySelectorAll('[data-view]'))
         b.classList.toggle('selected', b.dataset.view === v);
     if (v === 'search') render();
+    if (returning) restoreList(returning);
     navSelection();
     $('usersButton').classList.toggle('selected', ['users', 'userDetail'].includes(v));
     window.dispatchEvent(new Event('viewchange'));
@@ -423,6 +509,17 @@ document.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.view) setView(b.dataset.view);
+    if (b.dataset.remoteTab) {
+        document.querySelector('.remote-columns').dataset.tab = b.dataset.remoteTab;
+        for (const tab of document.querySelectorAll('[data-remote-tab]'))
+            tab.setAttribute('aria-pressed', String(tab === b));
+    }
+    if (b.hasAttribute('data-clear-search')) {
+        $('search').value = $('genreFilter').value = $('tagFilter').value = '';
+        render();
+        if (keyboardOpen) $('search').focus();
+        else $('searchBack').focus();
+    }
     if (b.dataset.search) {
         leaveArtist(false);
         $('searchField').value = b.dataset.search;
@@ -442,6 +539,8 @@ document.addEventListener('click', async (e) => {
     }
     if (b.dataset.remoteGuideLevel !== undefined)
         sendCommand('guideLevel', Number(b.dataset.remoteGuideLevel));
+    if (b.dataset.playbackEnvironment)
+        sendCommand('playbackEnvironment', b.dataset.playbackEnvironment);
     if (b.dataset.command) dispatch(b.dataset.command);
     if (b.dataset.queue) dispatch('queue', b.dataset.queue);
     if (b.dataset.play) dispatch('play', b.dataset.play);
@@ -455,9 +554,10 @@ document.addEventListener('click', async (e) => {
     if (b.dataset.move)
         dispatch('moveQueue', { id: b.dataset.move, delta: Number(b.dataset.delta) });
     if (b.dataset.song) openSongPage(b.dataset.song);
+    if (b.dataset.historySong) openListedSong(b, b.dataset.historySong, 'history');
     if (b.dataset.profileSong) {
         $('usersDialog').close();
-        openSongPage(b.dataset.profileSong, 'userDetail');
+        openListedSong(b, b.dataset.profileSong, 'userDetail');
     }
     if (b.dataset.result !== undefined) {
         const h = db.history[Number(b.dataset.result)],
@@ -500,7 +600,7 @@ $('search').onfocus = () => {
 };
 $('songSort').onchange = render;
 $('search').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
         submitSearch();
     }
@@ -528,12 +628,26 @@ $('scoringToggle').onclick = async () => {
 };
 $('filterButton').onclick = () => $('filterDialog').showModal();
 $('searchBack').onclick = () => {
-    if (selectedArtist) leaveArtist();
+    if (selectedArtist) return $('artistBack').click();
     keyboardOpen = true;
     render();
 };
+// OSキーボードがレイアウト領域を変えずに画面を覆う端末にも対応する。
+function fitPhoneSearch() {
+    if (!touch) return;
+    const viewport = window.visualViewport;
+    const height = viewport && viewport.scale === 1 ? Math.floor(viewport.height) : innerHeight;
+    const compact = innerWidth <= 650 && (height < 540 || innerHeight - height > 120);
+    document.body.classList.toggle('compact-search', compact);
+    if (compact) document.body.style.setProperty('--search-height', height + 'px');
+    else document.body.style.removeProperty('--search-height');
+}
+window.visualViewport?.addEventListener('resize', fitPhoneSearch);
+window.addEventListener('resize', fitPhoneSearch);
+fitPhoneSearch();
+
 function fitKeyboard() {
-    if (view !== 'search' || !keyboardOpen || innerWidth <= 600) return;
+    if (view !== 'search' || !keyboardOpen || innerWidth <= 650) return;
     const top = $('searchWorkspace').getBoundingClientRect().top;
     $('searchWorkspace').style.height = Math.max(120, innerHeight - top - 84) + 'px';
 }
@@ -654,7 +768,7 @@ $('settings').onclick = () => {
         $('clear' + kind[0].toUpperCase() + kind.slice(1) + 'Bgm').checked = false;
     }
     for (const [k, def] of Object.entries({
-        latency: 100,
+        latency: 0,
         gate: 0.015,
         volume: 0.8,
         lyricSize: 3.5,
@@ -664,6 +778,8 @@ $('settings').onclick = () => {
         $(k).value = db.settings[k] ?? def;
     $('scoring').checked = db.settings.scoring !== false;
     $('autoMicLatency').checked = db.settings.autoMicLatency === true;
+    $('experimentalCenteredPitch').checked = db.settings.experimentalCenteredPitch === true;
+    $('accompanimentLeakEnabled').checked = db.settings.accompanimentLeakEnabled === true;
     $('noiseSuppression').checked = db.settings.noiseSuppression === true;
     $('displayLanguage').value = db.settings.language || 'ja';
     $('echoCancellation').checked = db.settings.echoCancellation === true;
@@ -674,7 +790,7 @@ $('settings').onclick = () => {
     $('echoEnabled').checked = db.settings.echoEnabled === true;
     for (const k of ['echoLevel', 'echoDelay']) $(k).value = db.settings[k] ?? 0.18;
     for (let i = 0; i < 4; i++)
-        $('micLatency' + i).value = db.settings.micLatency?.[i] ?? db.settings.latency ?? 100;
+        $('micLatency' + i).value = db.settings.micLatency?.[i] ?? db.settings.latency ?? 0;
     const font = db.settings.lyricFont || 'Yu Gothic';
     $('lyricFont').value = [...$('lyricFont').options].some((o) => o.value === font)
         ? font
@@ -739,6 +855,8 @@ $('saveSettings').onclick = async () => {
         scoringPolicy: policy,
         language: $('displayLanguage').value,
         autoMicLatency: $('autoMicLatency').checked,
+        experimentalCenteredPitch: $('experimentalCenteredPitch').checked,
+        accompanimentLeakEnabled: $('accompanimentLeakEnabled').checked,
         octaveScoring: $('octaveScoring').checked,
         echoEnabled: $('echoEnabled').checked,
         echoLevel: Math.max(0, Math.min(0.5, Number($('echoLevel').value))),
@@ -837,50 +955,68 @@ $('clearFilters').onclick = () => {
     render();
 };
 function openArtist(key) {
+    songReturn = null;
     if (!selectedArtist)
-        previousSearch = { query: $('search').value, field: $('searchField').value };
+        previousSearch = {
+            query: $('search').value,
+            field: $('searchField').value,
+            keyboardOpen,
+            genre: $('genreFilter').value,
+            tag: $('tagFilter').value,
+            position: listPosition(),
+        };
     selectedArtist = key;
     $('search').value = '';
     $('search').placeholder = uiText('app.64d8dc1c6028');
     keyboardOpen = false;
     setView('search');
-    render();
-    $('artistProfile').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('library').scrollTop = 0;
 }
 function leaveArtist(restore = true) {
     selectedArtist = '';
     if (restore && previousSearch) {
         $('search').value = previousSearch.query;
         $('searchField').value = previousSearch.field;
+        $('genreFilter').value = previousSearch.genre;
+        $('tagFilter').value = previousSearch.tag;
     }
     previousSearch = null;
     $('search').placeholder = uiText('app.2dc82f327f0b');
 }
 $('artistBack').onclick = () => {
+    const previous = previousSearch;
     leaveArtist();
-    keyboardOpen = false;
+    keyboardOpen = previous?.keyboardOpen ?? false;
     render();
+    restoreList(previous?.position);
 };
 function submitSearch() {
     keyboardOpen = false;
     $('search').blur();
     render();
-    $('library').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('library').scrollTop = 0;
 }
 function updateSearchUI(q, field, genre, tag) {
+    const empty = $('library').querySelector('.empty');
+    if (empty && (q.trim() || genre || tag)) {
+        const reset = document.createElement('button');
+        reset.dataset.clearSearch = '';
+        reset.textContent = uiText('touch.reset');
+        empty.append(reset);
+    }
     $('searchHeading').textContent =
         field === 'artist' ? uiText('app.4a19dec3ed4a') : uiText('app.2fc4c4481ba8');
     navSelection();
     const p = searchPresentation(keyboardOpen, q);
     $('searchInputRow').hidden = !keyboardOpen;
-    $('searchBack').hidden = keyboardOpen;
+    $('searchBack').hidden = keyboardOpen || Boolean(selectedArtist);
     $('sortLabel').hidden = keyboardOpen;
-    $('artistBack').hidden = true;
+    $('artistBack').hidden = !selectedArtist;
     $('keyboard').hidden = !keyboardOpen;
     $('library').hidden = !p.showLibrary;
     $('recommendations').hidden = !p.showSide;
     $('searchWorkspace').hidden = !keyboardOpen;
-    $('suggestionHeading').textContent = p.sideTitle;
+    $('suggestionHeading').textContent = uiText('html.b3cd0ed8a602');
     document.body.classList.toggle('keyboard-open', keyboardOpen && view === 'search');
     $('searchPanel').classList.remove('show-recommendations');
     document.body.classList.remove('recommendations-visible');
@@ -968,6 +1104,27 @@ function requestMix(kind, value) {
     sendCommand('mix', { kind, value });
 }
 function remoteMix() {
+    const environment = playbackEnvironment(
+        state.playbackEnvironment ?? db.settings.playbackEnvironment,
+    );
+    for (const button of document.querySelectorAll('[data-playback-environment]'))
+        button.setAttribute(
+            'aria-pressed',
+            String(button.dataset.playbackEnvironment === environment),
+        );
+    const leak = $('remoteLeakStatus');
+    const leakStatus =
+        environment === 'headphones' || db.settings.accompanimentLeakEnabled !== true
+            ? 'off'
+            : state.accompanimentLeakActive
+              ? 'on'
+              : state.phase === 'playing'
+                ? 'bypassed'
+                : 'pending';
+    if (leak.dataset.state !== leakStatus) {
+        leak.dataset.state = leakStatus;
+        leak.textContent = uiText(`leak.remote.${leakStatus}`);
+    }
     const available =
         state.guideAvailability ||
         guideAvailability(

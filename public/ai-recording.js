@@ -10,7 +10,22 @@ export class AiRecording {
         this.segments = [];
         this.exceeded = false;
     }
-    add(samples, inputRate, center, tempo = 1, key = 0) {
+    add(samples, inputRate, center, tempo = 1, key = 0, audioTime, clock = this, latencyMs = 0) {
+        // Adjacent overlapping windows share a sample clock. Re-reading the
+        // media clock per callback can splice a different vowel phase at each hop.
+        if (Number.isFinite(audioTime)) {
+            const offset = center + (latencyMs * tempo) / 1000 - audioTime * tempo;
+            const anchor = clock.anchor;
+            if (
+                !anchor ||
+                anchor.tempo !== tempo ||
+                anchor.key !== key ||
+                Math.abs(offset - anchor.offset) > 0.025
+            ) {
+                clock.anchor = { offset, tempo, key };
+            }
+            center += clock.anchor.offset - offset;
+        }
         const start = Math.max(0, center - (samples.length / (2 * inputRate)) * tempo);
         const end = center + (samples.length / (2 * inputRate)) * tempo;
         if (end <= 0 || this.exceeded) return;
@@ -55,6 +70,7 @@ export class AiRecording {
         }
     }
     truncate(time) {
+        this.anchor = null;
         const position = Math.max(0, Math.round(time * this.rate));
         this.pcm.fill(0, position);
         this.length = Math.min(this.length, position);

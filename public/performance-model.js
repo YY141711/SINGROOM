@@ -72,6 +72,16 @@ export function combineResults(results) {
         Math.min(...valid.map((r) => r.range[0])),
         Math.max(...valid.map((r) => r.range[1])),
     ];
+    if (valid.every((r) => Number.isFinite(r.aiBonus?.base))) {
+        const base = Math.round(
+            (valid.reduce((sum, r) => sum + r.aiBonus.base, 0) * 100) / valid.length,
+        );
+        result.aiBonus = {
+            base: base / 100,
+            applied: (Math.round(result.score * 100) - base) / 100,
+        };
+        result.score = Math.round(result.score * 100) / 100;
+    }
     result.comment =
         valid.length +
         '本のマイクの有効な採点を平均しました。 ' +

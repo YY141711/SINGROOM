@@ -185,3 +185,15 @@ test('Latency compensation improves boundary matching, and five-axis scores stay
         false,
     );
 });
+
+test('A move only swaps the confirmed pair of reservations, even for duplicate songs', () => {
+    const a = queueEntry('song'),
+        b = queueEntry('song'),
+        c = queueEntry('song');
+    const queue = [a, b, c];
+    assert.equal(moveReservation(queue, b.id, 1, c.id), true);
+    assert.equal(moveReservation(queue, a.id, 1, b.id), false);
+    assert.deepEqual(queue, [a, c, b]);
+    assert.equal(moveReservation(queue, c.id, 1, b.id), true);
+    assert.deepEqual(queue, [a, b, c]);
+});

@@ -62,12 +62,24 @@ def main(request_file):
         result["frames"], audio, progress=lambda value: progress(0.8 + 0.18 * value, "verification")
     )
     result["duration_seconds"] = len(audio) / 16000
+    try:
+        from listening import predict
+
+        result["listening"] = predict(audio)
+    except Exception as error:
+        # Optional prototype must never discard valid pitch observations.
+        print("Listening preview skipped:", type(error).__name__, file=sys.stderr)
     Path(request["output"]).write_text(json.dumps(result, allow_nan=False), encoding="utf-8")
 
 
 if __name__ == "__main__":
     try:
-        main(sys.argv[1])
+        main(sys.argv[-1])
+        if "--queue" in sys.argv:
+            print("SINGROOM_COMPLETE", flush=True)
+            for line in sys.stdin.buffer:
+                main(json.loads(line))
+                print("SINGROOM_COMPLETE", flush=True)
     except Exception as error:
         print(type(error).__name__ + ": " + str(error), file=sys.stderr)
         sys.exit(1)

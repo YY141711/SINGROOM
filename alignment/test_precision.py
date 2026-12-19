@@ -92,21 +92,24 @@ class PrecisionTests(unittest.TestCase):
                     "smoothing": "test",
                 }
 
-            with patch.object(worker, "ROOT", root), patch.object(
-                worker, "acquire", return_value=source
-            ), patch.object(
-                worker, "decode", return_value=np.zeros(64000, dtype=np.float32)
-            ), patch.object(
-                worker, "versions", return_value={"demucs": "test", "torchcrepe": "test"}
-            ), patch.object(
-                worker, "separate", side_effect=AssertionError("must not separate vocal-only input")
-            ), patch.object(
-                worker, "emit"
-            ), patch(
-                "melody.extract_analysis", side_effect=analyzed
-            ) as extract, patch.dict(
-                "sys.modules",
-                {"torch": SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: False))},
+            with (
+                patch.object(worker, "ROOT", root),
+                patch.object(worker, "acquire", return_value=source),
+                patch.object(worker, "decode", return_value=np.zeros(64000, dtype=np.float32)),
+                patch.object(
+                    worker, "versions", return_value={"demucs": "test", "torchcrepe": "test"}
+                ),
+                patch.object(
+                    worker,
+                    "separate",
+                    side_effect=AssertionError("must not separate vocal-only input"),
+                ),
+                patch.object(worker, "emit"),
+                patch("melody.extract_analysis", side_effect=analyzed) as extract,
+                patch.dict(
+                    "sys.modules",
+                    {"torch": SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: False))},
+                ),
             ):
                 result = worker.run(request)
                 self.assertEqual(result["notes"][0]["start"], 1.0)
@@ -117,3 +120,11 @@ class PrecisionTests(unittest.TestCase):
                 self.assertEqual(curve["frames"][0]["t"], 1.0)
                 self.assertEqual(worker.run(request)["metadata"]["cache_hit"], True)
                 self.assertEqual(extract.call_count, 1)
+                trial_request = {**request, "melody_boundaries": "experimental"}
+                trial = worker.run(trial_request)
+                self.assertFalse(trial["metadata"].get("cache_hit", False))
+                self.assertEqual(extract.call_args.kwargs["boundaries"], "experimental")
+                self.assertNotEqual(trial["pitch_analysis"]["url"], result["pitch_analysis"]["url"])
+                self.assertTrue(worker.run(trial_request)["metadata"]["cache_hit"])
+                self.assertTrue(worker.run(request)["metadata"]["cache_hit"])
+                self.assertEqual(extract.call_count, 2)

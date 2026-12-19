@@ -100,6 +100,7 @@ export function validateAiRequest(data) {
         segments,
         device: data.device,
         policy: scoringPolicy(data.policy),
+        autoMicLatency: data.autoMicLatency === true,
         octaves: data.octaves !== false,
         gate: Number.isFinite(data.gate) ? Math.max(0.0001, Math.min(0.2, data.gate)) : 0.015,
     };
@@ -171,9 +172,15 @@ export function createAiScoringService({
             }
         }
     }
-    async function pump() {
+    async function pump(previousWorker = null, previousHistory = null) {
         if (running) return;
         const job = [...jobs.values()].find((j) => j.state === 'queued');
+        // Reuse Python imports only within one performance. Each microphone
+        // still has its own recording, inference request and cancellation.
+        if (previousWorker && (!job || job.data.historyId !== previousHistory)) {
+            previousWorker.stdin.end();
+            previousWorker = null;
+        }
         if (!job) return;
         running = true;
         job.state = 'running';
@@ -191,27 +198,30 @@ export function createAiScoringService({
             };
             fs.writeFileSync(path.join(job.folder, 'request.json'), JSON.stringify(request));
             await new Promise((resolve, reject) => {
-                const child = launch(
-                    path.join(root, 'runtime/python/python.exe'),
-                    [
-                        '-u',
-                        path.join(root, 'alignment/ai_scoring_worker.py'),
-                        path.join(job.folder, 'request.json'),
-                    ],
-                    {
-                        windowsHide: true,
-                        cwd: root,
-                        stdio: ['ignore', 'pipe', 'pipe'],
-                        env: {
-                            ...process.env,
-                            HF_HUB_OFFLINE: '1',
-                            TRANSFORMERS_OFFLINE: '1',
-                            OMP_NUM_THREADS: '2',
-                            MKL_NUM_THREADS: '2',
-                            PYTHONUNBUFFERED: '1',
+                const child =
+                    previousWorker ??
+                    launch(
+                        path.join(root, 'runtime/python/python.exe'),
+                        [
+                            '-u',
+                            path.join(root, 'alignment/ai_scoring_worker.py'),
+                            '--queue',
+                            path.join(job.folder, 'request.json'),
+                        ],
+                        {
+                            windowsHide: true,
+                            cwd: root,
+                            stdio: ['pipe', 'pipe', 'pipe'],
+                            env: {
+                                ...process.env,
+                                HF_HUB_OFFLINE: '1',
+                                TRANSFORMERS_OFFLINE: '1',
+                                OMP_NUM_THREADS: '2',
+                                MKL_NUM_THREADS: '2',
+                                PYTHONUNBUFFERED: '1',
+                            },
                         },
-                    },
-                );
+                    );
                 job.child = child;
                 if (child.pid)
                     fs.writeFileSync(
@@ -225,12 +235,22 @@ export function createAiScoringService({
                     job.timedOut = true;
                     child.kill();
                 }, 30 * 60000);
-                child.stdout.on('data', (chunk) => {
+                const onOutput = (chunk) => {
                     output += chunk;
                     if (output.length > 65536) output = output.slice(-32768);
                     const lines = output.split('\n');
                     output = lines.pop();
-                    for (const line of lines)
+                    for (const line of lines) {
+                        if (line.trim() === 'SINGROOM_COMPLETE') {
+                            clearTimeout(timeout);
+                            child.stdout.off('data', onOutput);
+                            child.stderr.off('data', onErrorText);
+                            child.off('error', onError);
+                            child.off('close', onClose);
+                            job.reusable = true;
+                            resolve();
+                            return;
+                        }
                         if (line.startsWith('SINGROOM_AI:')) {
                             try {
                                 const event = JSON.parse(line.slice(12));
@@ -243,20 +263,28 @@ export function createAiScoringService({
                                     job.stage = event.stage;
                             } catch {}
                         }
-                });
-                child.stderr.on('data', (chunk) => {
+                    }
+                };
+                const onErrorText = (chunk) => {
                     errors = (errors + chunk).slice(-4000);
-                });
-                child.once('error', (error) => {
+                };
+                const onError = (error) => {
                     clearTimeout(timeout);
                     reject(error);
-                });
-                child.once('close', (code) => {
+                };
+                const onClose = (code) => {
                     clearTimeout(timeout);
                     if (job.timedOut) reject(Error('AI analysis timed out'));
                     else if (code !== 0) reject(Error(errors || 'AI analysis failed'));
                     else resolve();
-                });
+                };
+                child.stdout.on('data', onOutput);
+                child.stderr.on('data', onErrorText);
+                child.once('error', onError);
+                child.once('close', onClose);
+                if (!previousWorker) child.stdin?.on('error', () => child.kill());
+                else
+                    child.stdin.write(JSON.stringify(path.join(job.folder, 'request.json')) + '\n');
             });
             if (job.cancelled) throw Error('AI analysis cancelled');
             const file = path.join(job.folder, 'result.json');
@@ -270,7 +298,11 @@ export function createAiScoringService({
                 job.data.segments,
                 job.data.octaves,
                 job.data.gate,
-                { policy: job.data.policy },
+                {
+                    policy: job.data.policy,
+                    autoMicLatency: job.data.autoMicLatency,
+                    listening: measured.listening,
+                },
             );
             job.model = measured.model;
             job.result.diagnostics ||= {};
@@ -293,10 +325,11 @@ export function createAiScoringService({
             } catch (error) {
                 job.warning = error.message;
             }
+            const worker = job.reusable && !job.child.killed ? job.child : null;
             delete job.child;
             cleanup(job);
             running = false;
-            pump();
+            pump(worker, job.data.historyId);
         }
     }
     const publicJob = (job) => ({
