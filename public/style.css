@@ -15,12 +15,13 @@ body {
     background: var(--bg);
     color: #f9f8fc;
     font:
-        14px 'Noto Sans JP',
-        sans-serif;
+        14px var(--window-font, 'Noto Sans JP'), 'Noto Sans JP', 'Yu Gothic UI', Meiryo,
+        system-ui, sans-serif;
 }
 button,
 input,
-select {
+select,
+textarea {
     font: inherit;
 }
 button {

@@ -111,7 +111,7 @@ async function verifyStandby(page, song) {
             ],
             { windowsHide: true },
         );
-        clips.push({ url: '/' + name });
+        clips.push({ url: '/' + name, name });
         await page.route('**/' + name, (route) =>
             route.fulfill({ path, contentType: 'video/webm' }),
         );
@@ -129,7 +129,8 @@ async function verifyStandby(page, song) {
     const settings = (await read()).settings;
     const result = await post('/api/change', {
         action: 'settings',
-        settings: { ...settings, standbyBgms: [{ url: song.url, volume: 0.5 }], bgmVolume: 0.4 },
+        settings: { ...settings, standbyBgms: [{ url: song.url, volume: 0.5 }], bgmVolume: 0.4,
+            standbyVideos: { '/silent.webm': { fit: 'contain' }, '/voice.webm': { fit: 'width' } } },
     });
     assert.equal(result.status, 200);
     await page.goto(base);
@@ -141,6 +142,7 @@ async function verifyStandby(page, song) {
                 return (
                     v.currentSrc.endsWith(sound ? 'voice.webm' : 'silent.webm') &&
                     !v.paused &&
+                    v.dataset.fit === (sound ? 'width' : 'contain') &&
                     v.currentTime > 0.2 &&
                     bgm &&
                     bgm.paused === sound &&
@@ -311,9 +313,23 @@ async function verifyRoomTools(page, song) {
     await page.click('[data-value=favorites]');
     await open('home');
     await page.click('[data-do=song]');
+    await post('/api/change', { action: 'song', song: {
+        ...song, lyricMode: 'custom',
+        cues: [{ start: 1, end: 3, text: '試験歌詞' }],
+    } });
+    await page.reload();
+    await page.click('[data-do=song]');
     await page.click('[data-do=preview]');
     await page.waitForFunction(()=>document.querySelector('#clip')?.readyState>=1);
-    await page.click('[data-do=cancel]');
+    assert.equal(await page.locator('#confirm[open]').count(), 0);
+    assert.ok(await page.isVisible('.media-controls'));
+    assert.equal(await page.locator('#clip').evaluate(media => media.controls), false);
+    await shot('opening315');
+    await page.click('#page [data-do=back]');
+    await page.click('.songLinks [data-do=lyrics]');
+    assert.match(await page.locator('.reader-lyrics').innerText(), /試験歌詞/);
+    await shot('lyrics315');
+    await page.click('#page [data-do=back]');
     await page.click('[data-do=favorite]');
     await page.click('[data-do=star]');
     await page.waitForFunction(async () => (await (await fetch('/api/library')).json()).users.some(u=>u.favorites?.length));
@@ -432,6 +448,51 @@ async function verifyRoomTools(page, song) {
     await page.click('[data-choice=mine]');
     await page.waitForSelector('#roomBar [data-do=users]');
     assert.equal((await readRoom()).settings.volume, 0.77);
+    await page.goto(base + '/?touch=studio');
+    await page.waitForSelector('#settingsDialog[open]');
+    const find = async name => {
+        await page.fill('.studio-rail input[type=search]', name);
+        await page.press('.studio-rail input[type=search]', 'Enter');
+    };
+    await find('フォント');
+    await page.click('#detectFonts');
+    await page.waitForFunction(() => document.querySelector('#lyricFont').options.length > 6);
+    assert.match(await page.innerText('#fontStatus'), /件/);
+    assert.ok(await page.locator('#windowFont option').count() > 4);
+    await page.selectOption('#windowFont', 'custom');
+    await page.fill('#customWindowFont', 'Missing SINGROOM test font');
+    assert.match(await page.locator('#windowFontPreview').evaluate(preview =>
+        getComputedStyle(preview).fontFamily), /Missing SINGROOM test font.*system-ui/);
+    await page.click('#saveSettings');
+    await page.waitForSelector('#roomBar [data-do=users]');
+    assert.equal((await readRoom()).settings.windowFont, 'Missing SINGROOM test font');
+    assert.match(await page.locator('#roomBar').evaluate(bar =>
+        getComputedStyle(bar).fontFamily), /Missing SINGROOM test font.*system-ui/);
+    await page.goto(base);
+    assert.match(await page.locator('#settings').evaluate(button =>
+        getComputedStyle(button).fontFamily), /Missing SINGROOM test font.*system-ui/);
+    const invalidFont = await post('/api/change', { action: 'settings', settings: { windowFont: ['Verdana'] } });
+    assert.equal(invalidFont.status, 400);
+    await post('/api/change', { action: 'settings', settings: { language: 'en', windowFont: 'Meiryo' } });
+    assert.equal((await readRoom()).settings.windowFont, '');
+    await post('/api/change', { action: 'settings', settings: { language: 'ja' } });
+    await page.goto(base + '/?touch=studio');
+    await page.waitForSelector('#settingsDialog[open]');
+
+    await page.route('**/api/standby-videos', route => route.fulfill({
+        json: [{ url: '/standby-videos/portrait.webm', name: 'portrait.webm' }],
+    }));
+    await page.reload();
+    await page.waitForSelector('#settingsDialog[open]');
+    const standbyIndex = await page.locator('#standbyAssetList').evaluate(list =>
+        Array.from(document.querySelectorAll('.settings-content > .settings-section'))
+            .indexOf(list.closest('.settings-section')));
+    await page.locator('.studio-rail button').nth(standbyIndex).click();
+    await page.locator('.standby-asset select').selectOption('height');
+    await page.click('#settingsDialog .menu-back');
+    await page.click('#menuConfirmSave');
+    await page.waitForSelector('#roomBar [data-do=users]');
+    assert.equal((await readRoom()).settings.standbyVideos['/standby-videos/portrait.webm'].fit, 'height');
     await open('users');
     await page.getByText('Test singer',{exact:true}).click();
     await page.click('[data-do=personEdit]');
@@ -796,6 +857,7 @@ async function verifyEditor(page, song, replay) {
     await page.click('#jumpNextNote');
     assert.ok(await page.isDisabled('#jumpPrevNote'));
     assert.ok(await page.isHidden('#timelineDialog .editor-unsaved'));
+    let fixedDrawing;
     for (const mode of ['captions', 'notes', 'balanced']) {
         const choice = page.locator('[data-pane-view="' + mode + '"]');
         await page.locator('.cut-tabs button').nth(2).click();
@@ -805,6 +867,11 @@ async function verifyEditor(page, song, replay) {
                 (id) => document.getElementById(id).clientHeight,
             ),
         );
+        const drawing = await page.evaluate(() =>
+            ['timelineSvg', 'timelineNoteSvg'].map(id => document.getElementById(id).getBoundingClientRect().height),
+        );
+        fixedDrawing ??= drawing;
+        assert.deepEqual(drawing, fixedDrawing);
         console.log(mode, a, b);
         assert.ok(mode === 'captions' ? a > b : mode === 'notes' ? a < b : Math.abs(a - b) < 10);
     }
@@ -881,7 +948,7 @@ stage: try {
             experimentalCenteredPitch: process.argv.includes('--centered'),
             autoMicLatency: process.argv.includes('--auto-delay'),
             ...(process.argv.includes('--legacy-delay') ? { latency: 100 } : {}),
-            aiScoring: process.argv.includes('--ai'),
+            aiScoring: process.argv.includes('--ai') || process.argv.includes('--early-ai'),
             resultSeconds: 90,
             mics: Array.from({ length: 4 }, (_, i) =>
                 i === 0 || process.argv.includes('--four') ? 'mic' + i : 'off',
@@ -894,7 +961,8 @@ stage: try {
         assert.ok(status.ready, 'AI setup incomplete: ' + JSON.stringify(status));
     }
     const corpus = process.env.SINGROOM_BENCH_PJS;
-    const duration = longEditor ? 600 : corpus ? 16 : 6;
+    const earlyAi = process.argv.includes('--early-ai');
+    const duration = longEditor ? 600 : corpus ? 16 : earlyAi ? 10 : 6;
     const wave = testWave(duration);
     let song;
     if (migration) {
@@ -1027,6 +1095,22 @@ stage: try {
         if (!replay) break stage;
         song.title = 'Edited fixture';
         page.setDefaultTimeout(15000);
+    }
+    const earlyRequests = [];
+    if (earlyAi) {
+        await page.route('**/api/ai-scoring/status', route =>
+            route.fulfill({ json: { ready: true, installed: true } }));
+        await page.route('**/api/ai-scoring/jobs', async route => {
+            const request = route.request().postDataJSON();
+            const time = await page.locator('#media').evaluate(media => media.currentTime);
+            earlyRequests.push({ ...request, time });
+            await route.fulfill({ json: { id: 'outro-' + request.mic } });
+        });
+        await page.route('**/api/ai-scoring/jobs/outro-*', route => route.fulfill({ json: {
+            state: 'done', result: { valid: true, score: 88.25, vibratos: [] },
+        } }));
+        await page.route('**/api/ai-scoring/jobs/outro-*/audio', route =>
+            route.fulfill({ json: { ok: true } }));
     }
     if (corpus) {
         await page.route(base + '/bench.wav', (route) =>
@@ -1294,6 +1378,13 @@ stage: try {
             await page.locator('#stageResult').innerText(),
             skip ? /AI結果は履歴|check history/ : /AI採点|AI score/,
         );
+    }
+    if (earlyAi) {
+        assert.equal(earlyRequests.length, 1);
+        assert.equal(earlyRequests[0].early, true);
+        assert.ok(earlyRequests[0].time >= 5 && earlyRequests[0].time < duration - 1);
+        assert.equal(await page.locator('#stageResult [data-score]').first().getAttribute('data-score'), '88.25');
+        console.log('PASS AI request during outro and result at song end', earlyRequests[0].time);
     }
     const history = (await read()).history;
     assert.equal(history.length, migration ? 3 : 1);

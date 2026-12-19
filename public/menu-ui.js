@@ -3,7 +3,7 @@ import { dialogChanged, watchDialog } from './dialog-dirty.js';
 // SPDX-License-Identifier: GPL-3.0-only
 import { $ } from './shared.js';
 let resolveConfirm;
-export function confirmMenu(text, summary = '') {
+export function confirmMenu(text, summary = '', options = null) {
     if ($('menuConfirm').open) return Promise.resolve(false);
     let size = $('menuConfirmSummary');
     if (!size) {
@@ -14,34 +14,44 @@ export function confirmMenu(text, summary = '') {
     size.textContent = summary;
     size.hidden = !summary;
     $('menuConfirmText').textContent = text;
+    $('menuConfirmSave').hidden = !options;
+    $('menuConfirmSave').textContent = options?.save || uiText('menu.saveClose');
+    const yes = $('menuConfirmYes');
+    yes.textContent = options ? uiText('menu.discard') : uiText('html.a5630d0b327e');
+    yes.className = options ? '' : 'primary';
     $('menuConfirm').showModal();
     return new Promise((resolve) => {
         resolveConfirm = resolve;
     });
 }
-$('menuConfirmYes').onclick = () => {
+function complete(value) {
     const resolve = resolveConfirm;
     resolveConfirm = null;
     $('menuConfirm').close();
-    resolve?.(true);
-};
+    resolve?.(value);
+}
+$('menuConfirmYes').onclick = () => complete(true);
+$('menuConfirmSave').onclick = () => complete('save');
 $('menuConfirm').addEventListener('close', () => {
     resolveConfirm?.(false);
     resolveConfirm = null;
 });
-async function requestClose(d) {
-    if (
-        ['settingsDialog', 'usersDialog', 'addDialog', 'timelineDialog'].includes(d.id) &&
-        dialogChanged(d) &&
-        !(await confirmMenu(
-            d.id === 'timelineDialog'
-                ? uiText('menu-ui.28f03e415c91')
-                : d.id === 'addDialog'
-                  ? uiText('menu-ui.bfb54cff7860')
-                  : uiText('menu-ui.d4bb301c5deb'),
-        ))
-    )
-        return;
+export async function requestClose(d) {
+    const save = {
+        addDialog: () => $('songForm').requestSubmit(),
+        settingsDialog: () => $('saveSettings').click(),
+        timelineDialog: () => $('timelineApply').click(),
+    }[d.id];
+    if (save && dialogChanged(d)) {
+        const choice = await confirmMenu(uiText('menu.unsaved'), '', {
+            save: uiText(d.id === 'timelineDialog' ? 'menu.applyClose' : 'menu.saveClose'),
+        });
+        if (choice === 'save') {
+            save();
+            return;
+        }
+        if (!choice) return;
+    }
     // Let existing preview/editor cancellation handlers release audio and jobs.
     const event = new Event('cancel', { cancelable: true });
     d.dispatchEvent(event);

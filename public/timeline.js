@@ -12,7 +12,7 @@ import {
     connectedCueBoundary,
 } from './timeline-operations.js';
 import { sendTimelinePreview, stopTimelinePreview } from './timeline-stage-preview.js';
-import { registerDialogState, dialogChanged, touchDialog } from './dialog-dirty.js';
+import { registerDialogState, touchDialog } from './dialog-dirty.js';
 import { splitNote, restoreMelodyRange, timelineZone } from './timeline-tools-model.js';
 import { resetAlignmentUI, alignmentChanged, confidence } from './alignment-ui.js';
 import { stampRow } from './tap-sync-model.js';
@@ -28,7 +28,7 @@ import {
 import { selectOutput, userMessage } from './user-errors.js';
 import { melodyTracks, placeMelody, melodyOffset } from './melody-import.js';
 import { cleanMidiOverlaps, midiBytes, midiTime } from './midi-model.js';
-import { confirmMenu } from './menu-ui.js';
+import { confirmMenu, requestClose } from './menu-ui.js';
 import { CAPTION_PARTS, captionPart, captionLanes } from './caption-parts.js';
 import {
     TimelineHistory,
@@ -530,10 +530,7 @@ function close() {
     $('timelineDialog').close();
     if (context.alignmentConfig) resetAlignmentUI(context.alignmentConfig());
 }
-$('timelineClose').onclick = async () => {
-    if (!dialogChanged($('timelineDialog')) || (await confirmMenu(uiText('timeline.28f03e415c91'))))
-        close();
-};
+$('timelineClose').onclick = () => requestClose($('timelineDialog'));
 $('timelineDialog').oncancel = (e) => {
     if ((e.target && e.target !== $('timelineDialog')) || e.isTrusted) return;
     e.preventDefault();

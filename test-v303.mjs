@@ -8,7 +8,8 @@ import { captionCharacters, captionReading, captionWithRuby } from './public/cap
 import { rubyHTML } from './public/model.js';
 import { renderRolling } from './public/rolling-lyrics.js';
 import { splitKaraoke, joinKaraoke, validateOkm } from './public/karaoke-data.js';
-import { reopenApplication } from './update-windows.mjs';
+import { watchUpdateCompletion } from './update-service.mjs';
+import { notifyUpdateComplete, reopenApplication } from './update-windows.mjs';
 import { guideForSave, mediaName } from './public/editor-media.js';
 import fs from 'node:fs';
 import vm from './test-vm.mjs';
@@ -266,4 +267,41 @@ test('Source/video changes preserve saved or newly generated guide; only explici
     assert.equal(mediaName(original.guideVocal), '生成ボーカル');
     const p = splitKaraoke({ ...original, id: 's', duration: 3, cues: [], notes: [] });
     assert.deepEqual(p.media.guideVocal, original.guideVocal);
+});
+
+test('Windows update completion uses the system notification sound without opening a window', () => {
+    let command;
+    let detached = false;
+    const start = (...args) => {
+        command = args;
+        const child = new EventEmitter();
+        child.unref = () => { detached = true; };
+        return child;
+    };
+    notifyUpdateComplete({ platform: 'win32', start, quiet: true });
+    assert.equal(command, undefined);
+    notifyUpdateComplete({ platform: 'win32', start, quiet: false });
+    assert.equal(command[0], 'powershell.exe');
+    assert.match(command[1].at(-1), /SystemSounds\]::Asterisk\.Play/);
+    assert.equal(command[2].windowsHide, true);
+    assert.equal(detached, true);
+});
+
+test('Updated server notifies only after the previous updater commits this restart', async () => {
+    const restarting = { state: 'restarting', version: '3.15.0', backup: 'current update' };
+    const success = { ...restarting, state: 'success' };
+    for (const [states, expected] of [
+        [[restarting, null, restarting, success], 1],
+        [[success], 0],
+        [[restarting, { ...success, backup: 'unrelated update' }], 0],
+        [[restarting, { ...restarting, state: 'error' }], 0],
+    ]) {
+        let notifications = 0;
+        await watchUpdateCompletion('', restarting.version, {
+            read: () => states.shift(),
+            notify: () => notifications++,
+            pause: async () => {},
+        });
+        assert.equal(notifications, expected);
+    }
 });

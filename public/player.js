@@ -1,5 +1,6 @@
 import { t as uiText } from './i18n.js';
 // SPDX-License-Identifier: GPL-3.0-only
+import { standbyFit } from './standby-fit.js';
 import { restoreSeparatedVideo } from './editor-media.js';
 import { selectOutput, userMessage } from './user-errors.js';
 import {
@@ -99,6 +100,7 @@ export class Player {
             waitingForAudio: Boolean(this.audioPrompt?.open),
             queue: this.queue,
             songId: this.song?.id || null,
+            performanceId: this.phase === 'playing' ? this.performanceId : null,
             title: this.song?.title || '',
             time: this.time(),
             duration: this.duration(),
@@ -371,7 +373,7 @@ export class Player {
                 this.tempo,
             );
         if (at < 0 || (m.frames.length && at <= m.frames.at(-1).t)) return;
-        m.aiRecording?.add(
+        if (!this.earlyAnalysis) m.aiRecording?.add(
             samples,
             this.ctx.sampleRate,
             at,
@@ -591,6 +593,7 @@ export class Player {
             this.bgmTicket = (this.bgmTicket || 0) + 1;
             this.bgm.pause();
             video.src = this.standbyClipUrl;
+            video.dataset.fit = standbyFit(db.settings.standbyVideos?.[this.standbyClipUrl]?.fit);
             video.muted = false;
             video.volume = Math.max(
                 0,
@@ -652,6 +655,9 @@ export class Player {
         clearTimeout(this.timer);
         if (this.phase !== 'idle') await this.finish(false, false);
         const token = ++this.serial;
+        this.performanceId = crypto.randomUUID();
+        this.earlyAnalysis = null;
+        this.aiProgress = null;
         this.tempo = 1;
         this.mix.tempo = 1;
         this.guideCenter = undefined;
@@ -768,6 +774,9 @@ export class Player {
                 $('titleCard').hidden = true;
             }
             this.showOpening = !preRoll;
+            this.lastScorableEnd = (this.song.notes || []).reduce((end, note) =>
+                scorableReference(note, db.settings.scoringPolicy?.referenceConfidence)
+                    ? Math.max(end, note.end) : end, -Infinity);
             this.phase = 'playing';
             $('lineupCard').hidden = true;
             media.hidden = Boolean(separate);
@@ -812,9 +821,38 @@ export class Player {
         this.introResolve?.();
         this.introResolve = null;
         this.serial++;
+        this.earlyAnalysis?.cancel();
+        this.earlyAnalysis = null;
         this.stopMedia();
         this.stopMic();
         this.standby();
+    }
+    startAiAnalysis(historyId, singers, early = false) {
+        return beginAiAnalysis({
+            historyId,
+            singers,
+            notes: this.song.notes.map(note => ({ ...note })),
+            device: db.settings.aiScoringDevice || 'cpu',
+            octaves: db.settings.octaveScoring !== false,
+            gate: Number(db.settings.gate) || 0.015,
+            policy: db.settings.scoringPolicy,
+            autoMicLatency: db.settings.autoMicLatency === true,
+            early,
+            onUpdate: items => {
+                if (historyId === this.performanceId) this.aiProgress?.(items);
+            },
+        });
+    }
+    analyzeDuringOutro(time) {
+        if (!this.aiEnabled || !this.scoring || this.earlyAnalysis || !this.playing()) return;
+        const end = this.lastScorableEnd;
+        // Leave the final microphone windows intact, including positive manual/device delay.
+        const delay = Math.max(0, ...this.singers.map(mic => mic.latency || 0)) / 1000 +
+            (this.ctx?.outputLatency || 0) + (this.ctx?.baseLatency || 0) + 0.24;
+        if (!Number.isFinite(end) || time < end + delay * this.tempo || this.duration() <= time) return;
+        const singers = activeMicrophones(this.singers, 0, true).filter(mic => mic.aiRecording?.length);
+        if (!singers.length) return;
+        this.earlyAnalysis = this.startAiAnalysis(this.performanceId, singers, true);
     }
     async finish(show = true, advance = true, natural = false) {
         if (this.phase === 'idle') return;
@@ -861,7 +899,11 @@ export class Player {
                       ),
                   }))
                 : [];
-        const historyId = crypto.randomUUID();
+        const precomputed = natural && show ? this.earlyAnalysis : null;
+        const historyId = this.earlyAnalysis && !precomputed
+            ? crypto.randomUUID() : this.performanceId || crypto.randomUUID();
+        if (!precomputed && phase === 'playing') this.earlyAnalysis?.cancel();
+        this.earlyAnalysis = null;
         if (s && phase === 'playing')
             await change('history', {
                 entry: {
@@ -911,31 +953,22 @@ export class Player {
                 const skip = new Promise((resolve) => {
                     stage.querySelector('button').onclick = () => resolve(false);
                 });
-                const analysis = beginAiAnalysis({
-                    historyId,
-                    singers: this.singers.filter((m) => active.has(m.index + 1)),
-                    notes: s.notes.map((n) => ({ ...n })),
-                    device: db.settings.aiScoringDevice || 'cpu',
-                    octaves: db.settings.octaveScoring !== false,
-                    gate: Number(db.settings.gate) || 0.015,
-                    policy: db.settings.scoringPolicy,
-                    autoMicLatency: db.settings.autoMicLatency === true,
-                    onUpdate: (items) => {
-                        if (this.serial !== finishToken || this.phase !== 'ending') return;
-                        const completed = items.filter((i) =>
-                            ['done', 'error', 'cancelled'].includes(i.state),
-                        ).length;
-                        const current = items.find((i) => i.state === 'running');
-                        const progress = stage.querySelector('.ai-wait progress');
-                        if (!progress) return;
-                        if (completed || current?.progress)
-                            progress.value = completed + (current?.progress || 0);
-                        stage.querySelector('.ai-count').textContent = uiText('ai.completed', {
-                            0: completed,
-                            1: items.length,
-                        });
-                    },
-                });
+                this.aiProgress = items => {
+                    if (this.serial !== finishToken || this.phase !== 'ending') return;
+                    const completed = items.filter(item =>
+                        ['done', 'error', 'cancelled'].includes(item.state)).length;
+                    const current = items.find(item => item.state === 'running');
+                    const progress = stage.querySelector('.ai-wait progress');
+                    if (!progress) return;
+                    if (completed || current?.progress)
+                        progress.value = completed + (current?.progress || 0);
+                    stage.querySelector('.ai-count').textContent = uiText('ai.completed', {
+                        0: completed, 1: items.length,
+                    });
+                };
+                const analysis = precomputed || this.startAiAnalysis(historyId,
+                    this.singers.filter(mic => active.has(mic.index + 1)));
+                this.aiProgress(analysis.items);
                 const finished = await Promise.race([analysis.done.then(() => true), skip]);
                 if (this.serial !== finishToken) return;
                 const available = new Map(
@@ -1063,6 +1096,12 @@ export class Player {
         }
     }
     seek(t) {
+        if (this.earlyAnalysis) {
+            this.earlyAnalysis.cancel();
+            this.earlyAnalysis = null;
+            this.performanceId = crypto.randomUUID();
+            this.publish();
+        }
         this.aiClock = {};
         if (this.phase !== 'playing') return;
         t = Math.max(0, Math.min(this.duration() || Infinity, t));
@@ -1302,7 +1341,15 @@ export class Player {
             case 'scoreLater': {
                 if (!this.song || this.phase !== 'playing') return;
                 const delta = cmd === 'scoreLater' ? 0.1 : -0.1;
+                if (this.earlyAnalysis) {
+                    this.earlyAnalysis.cancel();
+                    this.earlyAnalysis = null;
+                    this.performanceId = crypto.randomUUID();
+                }
                 this.song = shiftScore(this.song, delta);
+                this.lastScorableEnd = (this.song.notes || []).reduce((end, note) =>
+                    scorableReference(note, db.settings.scoringPolicy?.referenceConfidence)
+                        ? Math.max(end, note.end) : end, -Infinity);
                 for (const m of this.singers)
                     for (const f of m.frames) {
                         const i = noteAt(
@@ -1384,6 +1431,7 @@ export class Player {
         if (this.phase === 'idle' && this.standbyClipUrl) {
             const v = $('standbyVideo'),
                 setting = db.settings.standbyVideos?.[this.standbyClipUrl];
+            v.dataset.fit = standbyFit(setting?.fit);
             v.volume = Math.max(
                 0,
                 Math.min(1, (db.settings.volume ?? 0.8) * (setting?.volume ?? 1)),
@@ -1578,6 +1626,7 @@ export class Player {
         }
         if (this.phase !== 'playing') return;
         const t = this.time();
+        this.analyzeDuringOutro(t);
         if (t >= 4) this.showOpening = false;
         $('titleCard').hidden = !this.showOpening;
         $('rollingLyrics').hidden = this.showOpening;

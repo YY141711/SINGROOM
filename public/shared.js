@@ -1,5 +1,6 @@
 import { t as uiText } from './i18n.js';
 // SPDX-License-Identifier: GPL-3.0-only
+import { windowFontFamily } from './window-font.js';
 import { userMessage } from './user-errors.js';
 export const $ = (id) => document.getElementById(id);
 export async function api(url, options) {
@@ -118,6 +119,7 @@ if (!crypto.randomUUID)
 export let db;
 try {
     db = await api('/api/library');
+    applyWindowFont();
 } catch (e) {
     const message = document.createElement('p');
     message.textContent = e.message + uiText('shared.7def62ba4765');
@@ -127,8 +129,15 @@ try {
     retryOnScan();
     throw e;
 }
+function applyWindowFont() {
+    const style = document.documentElement.style;
+    const family = windowFontFamily(db.settings.windowFont);
+    if (family) style.setProperty('--window-font', family);
+    else style.removeProperty('--window-font');
+}
 export async function reload() {
     db = await api('/api/library');
+    applyWindowFont();
     return db;
 }
 export async function change(action, values = {}) {
@@ -137,6 +146,7 @@ export async function change(action, values = {}) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, ...values }),
     });
+    applyWindowFont();
     channel.postMessage({ type: 'refresh' });
     window.dispatchEvent(new Event('librarychange'));
     return db;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { isDeepStrictEqual } from 'node:util';
 import { renderStaticHtml } from './public/i18n-html.js';
+import { normalizeWindowFont } from './public/window-font.js';
 import { scoringPolicy } from './public/scoring-policy.js';
 import { validLeakProfile } from './public/accompaniment-leak.js';
 import { languages, localeFor } from './languages.mjs';
@@ -11,7 +12,7 @@ import { validateOkm, splitKaraoke, joinKaraoke } from './public/karaoke-data.js
 import { toggleFavorite } from './public/users-model.js';
 import { systemRoute, systemBusy } from './system-service.mjs';
 import { createAiScoringService } from './ai-scoring-service.mjs';
-import { updateRoute, updateBusy } from './update-service.mjs';
+import { updateRoute, updateBusy, watchUpdateCompletion } from './update-service.mjs';
 import { cleanupTemporary } from './cache-service.mjs';
 import { roomService, addresses, localRequest, currentRoomState } from './room-service.mjs';
 import { allGenres, GENRES, rememberTags, parseTags } from './public/catalog.js';
@@ -142,6 +143,10 @@ const aiScoringRoute = createAiScoringService({
     root,
     userRoot,
     dbFile: db,
+    allowEarly: id => {
+        const state = currentRoomState();
+        return state?.phase === 'playing' && state.performanceId === id;
+    },
     blocked: () => systemBusy() || alignmentBusy(),
 });
 const server = http.createServer(async (req, res) => {
@@ -329,6 +334,11 @@ const server = http.createServer(async (req, res) => {
                     typeof d.settings.experimentalCenteredPitch !== 'boolean'
                 )
                     throw Error('試験用の小声検出にはオンまたはオフを指定してください');
+                if (d.settings.windowFont !== undefined) {
+                    const family = normalizeWindowFont(d.settings.windowFont);
+                    if (family === null) throw Error('ウィンドウ用フォントの名前を確認してください');
+                    d.settings.windowFont = family;
+                }
                 if (d.settings.scoringPolicy !== undefined)
                     d.settings.scoringPolicy = scoringPolicy(d.settings.scoringPolicy);
                 const check = (url) => {
@@ -343,6 +353,10 @@ const server = http.createServer(async (req, res) => {
                     !isDeepStrictEqual(lib.settings[key], d.settings[key])
                 )) {
                     return send(res, 409, { error: 'STUDIO_SETTINGS_CHANGED' });
+                }
+                if (d.settings.language !== undefined &&
+                    d.settings.language !== (lib.settings.language || 'ja')) {
+                    d.settings.windowFont = '';
                 }
                 lib.settings = { ...lib.settings, ...d.settings };
             } else if (d.action === 'leakProfile') {
@@ -360,6 +374,7 @@ const server = http.createServer(async (req, res) => {
             } else if (d.action === 'history') {
                 if (!d.entry?.songId || !d.entry.id) throw Error('履歴が不正です');
                 if (!lib.history.some((h) => h.id === d.entry.id)) {
+                    aiScoringRoute.attachCompleted(d.entry);
                     lib.history.unshift(d.entry);
                     lib.playCounts ||= historyCounts(lib.history.slice(1));
                     lib.playCounts[d.entry.songId] = (lib.playCounts[d.entry.songId] || 0) + 1;
@@ -608,10 +623,16 @@ const server = http.createServer(async (req, res) => {
         else res.end();
     }
 });
-server.listen(port, '0.0.0.0', () =>
+server.listen(port, '0.0.0.0', () => {
     console.log(
         'SINGROOM → http://localhost:' +
             port +
             '\n終了は Ctrl+C。利用者データは本体と分離したUserDataに保存されます。',
-    ),
-);
+    );
+    if (process.platform === 'win32') {
+        const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+        watchUpdateCompletion(root, version).catch(error =>
+            console.warn('Update notification:', error.message),
+        );
+    }
+});

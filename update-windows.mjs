@@ -40,3 +40,17 @@ export async function reopenApplication(
     });
     child.unref();
 }
+
+export function notifyUpdateComplete({
+    platform = process.platform,
+    start = spawn,
+    quiet = process.env.SINGROOM_UPDATE_QUIET === '1',
+} = {}) {
+    if (platform !== 'win32' || quiet) return;
+    const child = start('powershell.exe', [
+        '-NoProfile', '-NonInteractive', '-Command',
+        'Add-Type -AssemblyName System; [System.Media.SystemSounds]::Asterisk.Play(); Start-Sleep -Milliseconds 850',
+    ], { detached: true, windowsHide: true, stdio: 'ignore' });
+    child.on('error', error => console.warn('Update notification:', error.message));
+    child.unref();
+}

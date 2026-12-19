@@ -9,7 +9,7 @@
     --pink:#ff8eb6;
     --accent:#b81955;
     --pad:clamp(12px,2.2vw,36px);
-    font: 500 100%/1.45 "Yu Gothic UI","Meiryo",system-ui,sans-serif;
+    font: 500 100%/1.45 var(--window-font, "Yu Gothic UI"), "Yu Gothic UI", Meiryo, system-ui, sans-serif;
     background:var(--base); color:#fafaff;
 }
 * { box-sizing:border-box; min-width:0 }
@@ -271,4 +271,45 @@ dialog label {display:block;margin-top:16px}
 }
 @media(max-height:555px) and (min-width:681px) {
     #roomBar .nav-control {min-height:44px;flex-direction:row}
+}
+
+
+/* Lyrics and song opening are reading views with their own page and return path. */
+.detail {margin:0 auto;align-items:start;padding-block:clamp(12px,4dvh,36px)}
+.reader-page {
+    display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;min-height:0;flex:1;
+    width:min(100%,1120px);margin:0 auto;
+}
+.reader-page > header {padding:4px 0 12px;border-bottom:1px solid var(--line)}
+.reader-page h2 {margin:0;font-size:clamp(1.5rem,3vw,2.5rem)}
+.reader-content {min-height:0;overscroll-behavior:contain}
+.reader-lyrics {max-width:42rem;margin-inline:auto;padding:12px 16px 24px}
+.reader-lyrics p {
+    font-size:clamp(1.2rem,2.4vw,1.9rem);
+    line-height:1.7;color:inherit;white-space:pre-wrap;padding-block:.2em;
+}
+.reader-lyrics rt,.opening-line rt {font-size:.53em}
+.opening-preview {max-width:56rem;padding:12px 0 24px}
+.opening-preview .opening-line {
+    font-size:clamp(1.55rem,4vw,3rem);color:inherit;line-height:1.55;margin-bottom:12px;
+}
+.opening-preview .media-controls {margin-top:16px}
+.opening-preview .media-controls button:first-child {height:54px;width:54px;background:var(--accent)}
+#confirm[open] {
+    display:flex;flex-direction:column;gap:12px;max-height:calc(100dvh - 24px);overflow:hidden;
+    width:min(540px,calc(100vw - 24px));
+}
+#confirm[data-size=wide] {width:min(820px,calc(100vw - 24px))}
+#confirm > h2 {margin:0}
+#confirm .dialog-body {min-height:0;overflow:auto;overscroll-behavior:contain}
+#confirm > .actions {flex:0 0 auto;justify-content:flex-end;flex-wrap:wrap}
+#confirm > .actions button {flex:0 1 auto}
+.remote {margin:0 auto;padding-block:8px;align-items:start}
+.deck .transport-keys {display:grid;grid-template-columns:1fr minmax(0,1.8fr) 1fr}
+.deck .transport-keys button {min-height:60px;margin:0;padding:6px;line-height:1.2}
+@media(max-width:680px) {
+    .remote .deck {order:-1}
+    .reader-lyrics {padding-inline:4px}
+    #confirm[open] {padding:14px}
+    .reader-page {gap:8px}
 }

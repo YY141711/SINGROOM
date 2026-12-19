@@ -41,6 +41,7 @@
         <link rel="stylesheet" href="studio.css" />
         <link rel="stylesheet" href="stage-workspace.css" />
         <link rel="stylesheet" href="boot.css" />
+        <link rel="stylesheet" href="media-controls.css" />
         <script defer src="boot.js"></script>
         <script type="module" src="app.js"></script>
     </head>
@@ -735,7 +736,25 @@
             /></label>
             <h3>@@i18n:html.8c979670a688@@</h3>
             <p class="muted">@@i18n:html.e69a4a299b78@@</p>
-            <h3>@@i18n:html.873bb69bcc83@@</h3>
+            <h3>@@i18n:font.appearance@@</h3>
+            <button id="detectFonts" type="button">@@i18n:font.detect@@</button>
+            <p id="fontStatus" role="status"></p>
+            <label>
+                @@i18n:font.window@@
+                <select id="windowFont">
+                    <option value="">@@i18n:font.default@@</option>
+                    <option value="Yu Gothic UI">Yu Gothic UI</option>
+                    <option value="Meiryo">Meiryo</option>
+                    <option value="custom">@@i18n:html.fcc6880cd69a@@</option>
+                </select>
+            </label>
+            <label id="customWindowFontField" hidden>
+                @@i18n:font.family@@
+                <input id="customWindowFont" maxlength="160" />
+            </label>
+            <p class="muted">@@i18n:font.windowHelp@@</p>
+            <p id="windowFontPreview" class="font-preview">@@i18n:font.preview@@</p>
+            <h4>@@i18n:html.873bb69bcc83@@</h4>
             <label
                 >@@i18n:html.b1cf3610bbea@@<select id="lyricFont">
                     <option value="Yu Gothic">@@i18n:html.366f9eac53b8@@</option>
@@ -745,7 +764,8 @@
                     <option value="sans-serif">@@i18n:html.e690bf57956d@@</option>
                     <option value="custom">@@i18n:html.fcc6880cd69a@@</option>
                 </select></label
-            ><label
+            >
+            <label
                 >@@i18n:html.6dcc2c60949a@@<input
                     id="customFont"
                     placeholder="@@i18n:html.f8b2eb6e4417@@"
@@ -802,8 +822,8 @@
                 ><input id="clearStandbyBgm" type="checkbox" hidden />
             </section>
             <section class="bgm-settings">
-                <h4>@@i18n:html.1e9eed856c9e@@</h4>
-                <p>@@i18n:html.7a3b3fa3b458@@</p>
+                <h4>@@i18n:bgm.result.title@@</h4>
+                <p>@@i18n:bgm.result.help@@</p>
                 <div id="resultBgmList"></div>
                 <label
                     >@@i18n:html.1f327b044b58@@<input
@@ -1347,7 +1367,8 @@
     <p id="menuConfirmText"></p>
     <div class="dialog-actions">
         <button data-close="menuConfirm">@@i18n:html.bca84ea5c65f@@</button
-        ><button id="menuConfirmYes" class="primary">@@i18n:html.a5630d0b327e@@</button>
+        ><button id="menuConfirmYes">@@i18n:html.a5630d0b327e@@</button>
+        <button id="menuConfirmSave" type="button" class="primary" hidden>@@i18n:menu.saveClose@@</button>
     </div>
 </dialog>
 

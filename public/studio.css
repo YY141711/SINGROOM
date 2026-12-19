@@ -111,3 +111,28 @@ dialog.studio-conflict[open] {
 }
 .studio-conflict :is(h2,p) {margin:0;overflow-wrap:anywhere}
 .studio-conflict button {min-height:44px}
+
+
+#standbyAssetList {display:grid;gap:12px}
+#standbyAssetList .standby-asset {display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+#standbyAssetList .standby-asset[hidden] {display:none}
+#standbyAssetList .standby-asset-fields {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;
+}
+#standbyAssetList summary {cursor:pointer;padding-block:6px}
+#standbyAssetList .standby-frame {margin-top:8px}
+#standbyAssetList .media-controls {max-width:32rem}
+#settingsDialog .bgm-item .media-controls {grid-column:1/-1}
+.intro-dialog.release-dialog:open {
+    width:min(780px,calc(100vw - 24px));max-height:calc(100dvh - 24px);
+    padding:clamp(16px,3vw,32px);
+}
+.release-summary {max-height:52dvh;overflow:auto;overscroll-behavior:contain}
+.release-summary section {padding:12px 0;border-bottom:1px solid var(--line)}
+.release-summary h3 {margin:0 0 8px}
+.release-summary p {margin:0;line-height:1.65}
+
+.font-preview {
+    margin: 8px 0 16px;
+    font-size: 1.125rem;
+}

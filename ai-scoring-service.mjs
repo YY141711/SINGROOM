@@ -95,6 +95,7 @@ export function validateAiRequest(data) {
         throw Error('Overlapping AI recording segments');
     return {
         historyId: data.historyId,
+        early: data.early === true,
         mic: data.mic,
         notes,
         segments,
@@ -111,6 +112,7 @@ export function createAiScoringService({
     userRoot,
     dbFile,
     blocked = () => false,
+    allowEarly = () => false,
     readiness = () => setupReadiness(root),
     launch = spawn,
 }) {
@@ -138,11 +140,8 @@ export function createAiScoringService({
             return null;
         }
     };
-    function persist(job) {
-        // Never recreate cleared history or replace ordinary results.
-        const library = readLibrary(dbFile),
-            entry = library.history.find((h) => h.id === job.data.historyId);
-        if (!entry) return;
+    function mergeResult(entry, job) {
+        if (!entry?.results?.some(result => result.mic === job.data.mic)) return false;
         entry.aiResults ||= [];
         const value = {
             mic: job.data.mic,
@@ -159,7 +158,12 @@ export function createAiScoringService({
             completedAt: new Date().toISOString(),
         };
         entry.aiResults = entry.aiResults.filter((r) => r.mic !== value.mic).concat(value);
-        writeLibrary(dbFile, library);
+        return true;
+    }
+    function persist(job) {
+        const library = readLibrary(dbFile);
+        const entry = library.history.find(item => item.id === job.data.historyId);
+        if (mergeResult(entry, job)) writeLibrary(dbFile, library);
     }
     function cleanup(job) {
         clearTimeout(job.timer);
@@ -346,7 +350,7 @@ export function createAiScoringService({
         rtf: job.rtf,
         inferenceSeconds: job.inferenceSeconds,
     });
-    return async function route(req, res, url) {
+    async function route(req, res, url) {
         if (!url.pathname.startsWith('/api/ai-scoring/')) return false;
         if (
             !localRequest(req) &&
@@ -441,7 +445,8 @@ export function createAiScoringService({
                     JSON.parse((await receive(req, 2 * 1024 * 1024)).toString()),
                 );
                 const history = readLibrary(dbFile).history.find((h) => h.id === data.historyId);
-                if (!history || !history.results?.some((r) => r.mic === data.mic))
+                const hasResult = history?.results?.some(result => result.mic === data.mic);
+                if (!hasResult && (history || !data.early || !allowEarly(data.historyId)))
                     throw Error('Ordinary result not found');
                 if (
                     [...jobs.values()].some(
@@ -538,5 +543,12 @@ export function createAiScoringService({
             send(res, 400, { error: error.message });
         }
         return true;
+    }
+    route.attachCompleted = entry => {
+        for (const job of jobs.values()) {
+            if (job.data.historyId === entry.id && ['done', 'error', 'cancelled'].includes(job.state))
+                mergeResult(entry, job);
+        }
     };
+    return route;
 }

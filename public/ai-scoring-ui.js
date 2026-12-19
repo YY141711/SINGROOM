@@ -44,8 +44,11 @@ export function beginAiAnalysis({
     gate,
     policy,
     autoMicLatency,
+    early = false,
     onUpdate,
 }) {
+    let cancelled = false;
+    const cancelJob = id => api('/api/ai-scoring/jobs/' + id + '/cancel', { method: 'POST' });
     const items = singers
         .filter((m) => m.aiRecording)
         .map((m) => ({
@@ -62,7 +65,9 @@ export function beginAiAnalysis({
             const recording = item.recording;
             delete item.recording;
             try {
+                const segments = structuredClone(recording.segments);
                 const wav = await recording.wav();
+                if (cancelled) return;
                 const { id } = await api('/api/ai-scoring/jobs', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -70,7 +75,8 @@ export function beginAiAnalysis({
                         historyId,
                         mic: item.mic,
                         notes,
-                        segments: recording.segments,
+                        segments,
+                        early,
                         device,
                         octaves,
                         gate,
@@ -79,6 +85,10 @@ export function beginAiAnalysis({
                     }),
                 });
                 item.id = id;
+                if (cancelled) {
+                    await cancelJob(id);
+                    return;
+                }
                 await api('/api/ai-scoring/jobs/' + id + '/audio', {
                     method: 'PUT',
                     headers: { 'Content-Type': 'audio/wav' },
@@ -87,7 +97,7 @@ export function beginAiAnalysis({
                 item.state = 'queued';
                 item.stage = 'queued';
                 notify();
-                while (true) {
+                while (!cancelled) {
                     await new Promise((resolve) =>
                         setTimeout(resolve, item.state === 'queued' ? 500 : 200),
                     );
@@ -110,7 +120,16 @@ export function beginAiAnalysis({
             window.dispatchEvent(new Event('librarychange'));
         } catch {}
     });
-    return { items, done };
+    return {
+        items,
+        done,
+        cancel() {
+            cancelled = true;
+            for (const item of items)
+                if (item.id && !['done', 'error', 'cancelled'].includes(item.state))
+                    cancelJob(item.id).catch(error => console.warn(error.message));
+        },
+    };
 }
 document.addEventListener('click', async (event) => {
     const button = event.target.closest?.('[data-ai-cancel]');

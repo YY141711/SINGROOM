@@ -1,6 +1,8 @@
 import { t as uiText } from './i18n.js';
 // SPDX-License-Identifier: GPL-3.0-only
 import { $, db, api, toast } from './shared.js';
+import { mountMediaControls } from './media-controls.js';
+import { standbyFit, standbyFits } from './standby-fit.js';
 let standbySettings = {};
 export function assetSettings() {
     return { standbyVideos: structuredClone(standbySettings) };
@@ -57,9 +59,25 @@ async function renderStandby() {
         root = $('standbyAssetList');
     for (const video of root.querySelectorAll('video')) video.pause();
     root.replaceChildren();
+    if (clips.length) {
+        const filter = document.createElement('input');
+        filter.type = 'search';
+        filter.placeholder = uiText('assets.search');
+        filter.setAttribute('aria-label', filter.placeholder);
+        filter.dataset.transient = '';
+        filter.oninput = () => {
+            const query = filter.value.normalize('NFKC').toLowerCase().trim();
+            for (const item of root.querySelectorAll('.standby-asset')) {
+                item.hidden = !item.dataset.filename.includes(query);
+                if (item.hidden) item.querySelector('video')?.pause();
+            }
+        };
+        root.append(filter);
+    }
     for (const clip of clips) {
         const item = document.createElement('div');
         item.className = 'standby-asset';
+        item.dataset.filename = clip.name.normalize('NFKC').toLowerCase();
         const setting = { enabled: true, volume: 1, ...standbySettings[clip.url] };
         const use = document.createElement('label'),
             check = document.createElement('input');
@@ -71,10 +89,20 @@ async function renderStandby() {
         };
         use.append(check, document.createTextNode(uiText('assets-ui.50a40ab97c0d') + clip.name));
         const preview = document.createElement('video');
-        preview.controls = true;
-        preview.preload = 'metadata';
-        preview.src = clip.url;
+        preview.preload = 'none';
         preview.volume = setting.volume ?? 1;
+        preview.dataset.fit = standbyFit(setting.fit);
+        const fitLabel = document.createElement('label');
+        fitLabel.textContent = uiText('assets.fit');
+        const fit = document.createElement('select');
+        for (const value of standbyFits) fit.add(new Option(uiText('assets.fit.' + value), value));
+        fit.value = standbyFit(setting.fit);
+        fit.onchange = () => {
+            setting.fit = standbyFit(fit.value);
+            preview.dataset.fit = setting.fit;
+            standbySettings[clip.url] = setting;
+        };
+        fitLabel.append(fit);
         const label = document.createElement('label');
         label.textContent = uiText('assets-ui.c23351c40088');
         const volume = document.createElement('input');
@@ -91,7 +119,24 @@ async function renderStandby() {
             output.textContent = volume.value + '%';
         };
         label.append(volume, output);
-        item.append(use, preview, label);
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = uiText('assets.preview');
+        const frame = document.createElement('div');
+        frame.className = 'standby-frame';
+        frame.append(preview);
+        details.append(summary, frame);
+        mountMediaControls(preview);
+        // Controls belong below the crop preview.
+        details.append(frame.querySelector('.media-controls'));
+        details.ontoggle = () => {
+            if (details.open && !preview.src) preview.src = clip.url;
+            if (!details.open) preview.pause();
+        };
+        const fields = document.createElement('div');
+        fields.className = 'standby-asset-fields';
+        fields.append(fitLabel, label);
+        item.append(use, fields, details);
         root.append(item);
     }
     if (!clips.length) root.textContent = uiText('assets-ui.86beea425f5e');

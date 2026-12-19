@@ -5,12 +5,14 @@ import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
+import { setTimeout as delay } from 'node:timers/promises';
 import { localRequest } from './room-service.mjs';
 import { cacheProcessBusy } from './cache-service.mjs';
 import { alignmentBusy } from './alignment-service.mjs';
 import { systemBusy } from './system-service.mjs';
 import { extractZip, inspectRelease, newerVersion, safeTarget } from './update-package.mjs';
 import { userRootFor } from './data-store.mjs';
+import { notifyUpdateComplete } from './update-windows.mjs';
 const send = (r, s, d) => {
     r.writeHead(s, { 'Content-Type': 'application/json' });
     r.end(JSON.stringify(d));
@@ -19,6 +21,36 @@ const sessions = new Map();
 let receiving = false,
     committing = false;
 export const updateBusy = () => receiving || committing;
+function readUpdateResult(root) {
+    for (const base of new Set([userRootFor(root), root])) {
+        try {
+            return JSON.parse(fs.readFileSync(path.join(base, 'data/update-result.json'), 'utf8'));
+        } catch {}
+    }
+    return null;
+}
+
+export async function watchUpdateCompletion(
+    root,
+    version,
+    { read = readUpdateResult, notify = notifyUpdateComplete, pause = delay } = {},
+) {
+    const initial = read(root);
+    if (initial?.state !== 'restarting' || initial.version !== version) return;
+    // The previous version owns the update. Its worker commits after this server answers.
+    for (let attempt = 0; attempt < 120; attempt++) {
+        await pause(250);
+        const result = read(root);
+        if (!result) continue;
+        if (result.version !== version || result.backup !== initial.backup) return;
+        if (result.state === 'success') {
+            notify();
+            return;
+        }
+        if (result.state !== 'restarting') return;
+    }
+}
+
 export async function updateRoute(
     req,
     res,
@@ -36,18 +68,7 @@ export async function updateRoute(
         path.basename(root).toLowerCase() === 'app' &&
         fs.existsSync(path.join(install, 'start.cmd'));
     if (u.pathname === '/api/update/status' && req.method === 'GET') {
-        const statusFile = path.join(userRootFor(root), 'data/update-result.json');
-        let last = null;
-        try {
-            last = JSON.parse(fs.readFileSync(statusFile, 'utf8'));
-        } catch {
-            try {
-                last = JSON.parse(
-                    fs.readFileSync(path.join(root, 'data/update-result.json'), 'utf8'),
-                );
-            } catch {}
-        }
-        send(res, 200, { version, layout, busy: updateBusy(), last });
+        send(res, 200, { version, layout, busy: updateBusy(), last: readUpdateResult(root) });
         return true;
     }
     const busy = () =>

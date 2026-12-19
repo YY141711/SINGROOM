@@ -12,6 +12,7 @@ import { keyboardCells, modifyKana } from './search-keyboard-model.js';
 import { guideAvailability } from './guide-model.js';
 import { layout, searchRows, recentSongs, nextLetters } from './desk-model.js';
 
+import { mountMediaControls } from './media-controls.js';
 import { controlIcon } from './control-icons.js';
 
 document.documentElement.lang = language;
@@ -192,10 +193,13 @@ function key(value) {
     screen.query=input.value;
     results();
 }
-function dialog(title, body, label, apply) {
-    modal.innerHTML = '<h2>'+title+'</h2>'+body+'<div class="actions">'+button('cancel',t('desk.back'))+
-        (apply ? button('apply',label,'','primary') : '')+'</div>';
-    pending=apply;
+function dialog(title, body, label, apply, size = 'normal') {
+    modal.dataset.size = size;
+    modal.setAttribute('aria-labelledby', 'deskDialogTitle');
+    modal.innerHTML = '<h2 id="deskDialogTitle">' + title + '</h2><div class="dialog-body">' + body +
+        '</div><div class="actions">' + button('cancel', t('desk.back')) +
+        (apply ? button('apply', label, '', 'primary') : '') + '</div>';
+    pending = apply;
     modal.showModal();
 }
 const signed = n => n>0?'+'+n:String(n||0);
@@ -274,7 +278,7 @@ function reserve(mode) {
             } catch (err) {
                 toast(err.message,false);
             }
-        });
+        }, 'wide');
     selectedUser=roomPages.bindSinger(s.id);
 }
 function queue() {
@@ -299,33 +303,51 @@ function changeQueue(action,id) {
     });
 }
 const mixers={key:t('desk.key'),tempo:t('desk.tempo'),audio:t('desk.music'),mic:t('desk.mic'),echo:t('desk.echo'),guide:t('desk.guide.vocal'),melody:t('desk.guide.melody')};
+let openingMedia = null;
+function releasePreview() {
+    if (!openingMedia) return;
+    openingMedia.pause();
+    openingMedia.removeAttribute('src');
+    openingMedia.load();
+    openingMedia = null;
+}
+function reader(opening) {
+    const track = song(screen.id);
+    if (!track) return back();
+    const cues = effectiveCues(track);
+    const title = opening ? t('desk.openingTitle') : t('desk.lyrics');
+    page.innerHTML = heading(title) +
+        '<section class="reader-page"><header><h2>' + esc(track.title) + '</h2><p>' +
+        esc(track.artist || '') + '</p></header><div id="rows" class="reader-content"></div></section>';
+    const body = $('rows');
+    if (!opening) {
+        const lines = cues.filter(cue => cue.kind !== 'line-reset' && cue.kind !== 'interlude');
+        body.innerHTML = '<div class="reader-lyrics">' +
+            (lines.length ? lines.map(cue => '<p>' + rubyHTML(cue) + '</p>').join('') :
+                '<p class="empty">' + t('desk.no.lyrics.yet') + '</p>') + '</div>';
+        return;
+    }
+    const start = Math.max(0, vocalBounds(track).start || 0);
+    const first = cues.find(cue => cue.text && cue.kind !== 'interlude' && cue.kind !== 'line-reset');
+    body.innerHTML = '<div class="opening-preview">' +
+        (first ? '<p class="opening-line">' + rubyHTML(first) + '</p>' : '') +
+        '<p id="clipInfo"></p></div>';
+    const source = track.analysisSource || track;
+    if (source.type !== 'file' || !source.url?.startsWith('/media/')) {
+        text('clipInfo', t('song-page.63f560db99c2'));
+        return;
+    }
+    text('clipInfo', t('desk.previewTime', { 0: start.toFixed(1) }));
+    const media = document.createElement('audio');
+    media.id = 'clip';
+    media.preload = 'metadata';
+    media.src = source.url;
+    $('clipInfo').after(media);
+    openingMedia = media;
+    mountMediaControls(media, { start, length: 15 });
+}
 function preview(id) {
-    const s = song(id);
-    if (!s) return;
-    const start = Math.max(0,vocalBounds(s).start || 0);
-    const first = effectiveCues(s).find(c=>c.text && c.kind!=='interlude');
-    const source = s.analysisSource || s;
-    const ok = source.type==='file' && source.url?.startsWith('/media/');
-    dialog(esc(s.title), '<p>'+esc(first?.text || '')+'</p><p id="clipInfo">'+
-        (ok ? start.toFixed(1)+t('song-page.7749ba91bc69') : t('song-page.63f560db99c2'))+
-        '</p>'+(ok?'<audio controls id="clip"></audio>':''));
-    if (!ok) return;
-    const media=$('clip'), info=$('clipInfo');
-    media.onloadedmetadata=()=>{media.currentTime=Math.min(start,media.duration);};
-    media.onplay=()=>{
-        if (media.currentTime<start || media.currentTime>=start+15) media.currentTime=start;
-    };
-    media.ontimeupdate=()=>{
-        if (media.currentTime>=start+15) media.pause();
-    };
-    media.onerror=()=>{info.textContent=t('song-page.96c5f9569cce');};
-    modal.addEventListener('close',()=>{
-        media.onerror=null;
-        media.pause();
-        media.removeAttribute('src');
-        media.load();
-    },{once:true});
-    media.src=source.url;
+    if (song(id)) go({ name: 'opening', id });
 }
 function fineTune() {
     const controls=['lyric','video','score'].map(k=>
@@ -333,7 +355,7 @@ function fineTune() {
         button('adjust','−',k+'Earlier')+'<output id="offset-'+k+'"></output>'+
         button('adjust','+',k+'Later')+'</div>');
     dialog(t('desk.fine.tuning'),'<div id="offsets" class="mix">'+controls.join('')+
-        '</div><p>'+t('room.adjustHelp')+'</p>');
+        '</div><p>'+t('room.adjustHelp')+'</p>', '', null, 'wide');
     $('offsets').dataset.song=room.songId || '';
     sync();
 }
@@ -348,8 +370,11 @@ function remote() {
             </section></div>
         <section class="deck"><strong id="playing"></strong>
         <input id="position" type="range" aria-label="${t('room.seek')}" min="0" step="0.1" disabled>
-        <div class="tabs">${button('command',iconLabel('rewind', '−10 ' + t('desk.s')),'rewind')}${button('command',iconLabel('forward', '+10 ' + t('desk.s')),'forward')}</div>
-        ${button('command',iconLabel('play', t('desk.play.pause')),'pause','primary')}
+        <div class="tabs transport-keys">
+            ${button('command',iconLabel('rewind', '−10 ' + t('desk.s')),'rewind')}
+            ${button('command',iconLabel('play', t('desk.play.pause')),'pause','primary')}
+            ${button('command',iconLabel('forward', '+10 ' + t('desk.s')),'forward')}
+        </div>
         <div class="pair">${button('confirm',t('desk.restart'),'restart')}${button('lyrics',t('desk.lyrics'))}
         ${button('confirm',t('desk.stop'),'stop','danger')}${button('confirm',t('desk.skip'),'next')}</div>
         <div class="tabs">${button('output',t('desk.speakers'),'speakers')}${button('output',t('desk.headphones'),'headphones')}</div>
@@ -363,7 +388,7 @@ function drawTake(entry, source, index=0) {
     const tabs=results.map((row,i)=>button('takeMic','MIC '+Number(row.mic),i,i===index?'active':'')).join('');
     if (modal.open) modal.close();
     dialog(esc(entry.song),'<div class="tabs">'+tabs+'</div>'+
-        '<div id="takeBody">'+takeDetail(item.result)+'</div>');
+        '<div id="takeBody">'+takeDetail(item.result)+'</div>', '', null, 'wide');
     modal.querySelectorAll('[data-do=takeMic]').forEach(b=>{
         b.onclick=()=>{
             for(const choice of b.parentElement.children) choice.classList.toggle('active',choice===b);
@@ -440,6 +465,7 @@ function sync() {
 }
 function render() {
     sizing?.disconnect();
+    releasePreview();
     sliding=false;
     composing=false;
     const name=screen.name;
@@ -454,7 +480,8 @@ function render() {
         else button.removeAttribute('aria-current');
     }
     if (roomPages.draw(screen)) return restorePosition();
-    if (name==='home') home();
+    if (name === 'lyrics' || name === 'opening') reader(name === 'opening');
+    else if (name==='home') home();
     else if (name==='search') search();
     else if (name==='song') detail();
     else if (name==='remote') remote();
@@ -524,10 +551,10 @@ document.addEventListener('click',e=>{
             if (room.phase==='playing' && $('offsets')?.dataset.song===room.songId) send(v);
             return;
         case 'lyrics': {
-            const s=song(v||room.songId);
-            if (!s) return toast(t('desk.idle'),false);
-            return dialog(esc(s.title),'<div class="lyrics">'+
-                (effectiveCues(s).map(c=>rubyHTML(c,s.furigana!==false && !c.chorus)).join('\n')||esc(s.lyricText||t('desk.no.lyrics.yet')))+'</div>');
+            const id = v || room.songId;
+            if (song(id)) go({ name: 'lyrics', id });
+            else toast(t('desk.no.lyrics.yet'), false);
+            break;
         }
         case 'up':case 'down':case 'remove':return changeQueue(action,v);
         case 'output':return send('playbackEnvironment',v);
@@ -549,6 +576,15 @@ document.addEventListener('click',e=>{
     }
 });
 modal.oncancel=()=>pending=null;
+modal.addEventListener('click', event => {
+    if (event.target !== modal) return;
+    const rect = modal.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) {
+        pending = null;
+        modal.close();
+    }
+});
 document.addEventListener('keydown',e=>{
     if (e.key==='Escape' && !modal.open && !e.isComposing && !e.target.matches('input,select')) back();
 });
@@ -573,7 +609,7 @@ channel.onmessage=async ({data:d})=>{
             roomPages.status();
             if (language!==(db.settings.language||'ja')) return location.reload();
             if (screen.name==='search') results();
-            else if (!modal.open && screen.name!=='remote') render();
+            else if (!modal.open && !['remote','opening','lyrics'].includes(screen.name)) render();
         } catch (err) {toast(err.message,false);}
     }
 };

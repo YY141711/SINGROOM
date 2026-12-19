@@ -39,14 +39,9 @@ export function setupTimelinePanes({ svg, viewport, zoom, unified, onPreference 
         divider.setAttribute('aria-valuemin', '15');
         divider.setAttribute('aria-valuemax', '85');
         divider.setAttribute('aria-valuenow', String(Math.round(paneRatio * 100)));
-        const cueHeight = Math.max(1, viewport.clientHeight);
-        const noteHeight = Math.max(1, noteViewport.clientHeight - 2);
-        svg.style.height = `${cueHeight}px`;
-        svg.setAttribute('preserveAspectRatio', 'none');
-        noteSvg.setAttribute('preserveAspectRatio', 'none');
-        noteSvg.setAttribute('height', noteHeight);
-        noteSvg.style.height = `${noteHeight}px`;
-        noteSvg.setAttribute('viewBox', `0 ${base} ${width} ${total - base}`);
+        // Divider changes viewport height. The drawing keeps one pixel per SVG unit.
+        svg.style.height = `${unified.checked ? total : base}px`;
+        noteSvg.style.height = `${total - base}px`;
     };
     divider.onpointerdown = (event) => {
         event.preventDefault();

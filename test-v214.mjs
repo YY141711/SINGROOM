@@ -41,6 +41,9 @@ test('Editor backdrop and Escape require confirmation; cancelling keeps unsaved 
     add.open = true;
     new Node('menuConfirmText');
     new Node('menuConfirmYes');
+    new Node('menuConfirmSave');
+    let saved = false;
+    new Node('songForm').requestSubmit = () => { saved = true; add.close(); };
     const doc = {
         getElementById: (id) => nodes.get(id),
         createElement: () => new Node(''),
@@ -50,12 +53,13 @@ test('Editor backdrop and Escape require confirmation; cancelling keeps unsaved 
     const source = fs
         .readFileSync(new URL('./public/menu-ui.js', import.meta.url), 'utf8')
         .replace(/^import[\s\S]*?;\r?\n/gm, '')
-        .replace('export function confirmMenu', 'function confirmMenu');
+        .replace(/^export (?=(?:async )?function)/gm, '');
     vm.runInNewContext(source, {
         document: doc,
         $: (id) => nodes.get(id),
         Event,
         Promise,
+        uiText: key => key,
         dialogChanged: () => true,
         watchDialog() {},
     });
@@ -80,4 +84,10 @@ test('Editor backdrop and Escape require confirmation; cancelling keeps unsaved 
     await tick();
     assert.equal(add.open, false);
     assert.equal(confirm.open, false);
+    add.open = true;
+    add.handlers.click[0]({ target: add, clientX: 10, clientY: 10 });
+    nodes.get('menuConfirmSave').onclick();
+    await tick();
+    assert.equal(saved, true);
+    assert.equal(add.open, false);
 });

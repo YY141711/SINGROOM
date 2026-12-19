@@ -2,7 +2,9 @@
 import { userRootFor } from './data-store.mjs';
 import { setupStorage } from './setup-storage.mjs';
 import { setupReadiness } from './setup-readiness.mjs';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+const run = promisify(execFile);
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -36,6 +38,27 @@ export async function systemRoute(req, res, u, root, launch = spawn) {
     if (!u.pathname.startsWith('/api/system/')) return false;
     if (!localRequest(req)) {
         send(res, 403, { error: 'この操作はSINGROOMを起動したPCからのみ実行できます' });
+        return true;
+    }
+    if (u.pathname === '/api/system/fonts' && req.method === 'GET') {
+        if (process.platform !== 'win32') {
+            send(res, 501, { error: 'Windowsでインストール済みフォントを検出できます。フォント名の手入力もできます。' });
+            return true;
+        }
+        try {
+            const { stdout } = await run('powershell.exe', [
+                '-NoProfile', '-NonInteractive', '-Command',
+                '[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); ' +
+                'Add-Type -AssemblyName PresentationCore; ' +
+                '@([Windows.Media.Fonts]::SystemFontFamilies | ForEach-Object Source | Sort-Object -Unique) | ConvertTo-Json -Compress',
+            ], { windowsHide: true, timeout: 12000, maxBuffer: 256 * 1024 });
+            const fonts = JSON.parse(stdout || '[]');
+            const items = [...new Set([fonts].flat().filter(name =>
+                typeof name === 'string' && name.trim() && name.length < 160))];
+            send(res, 200, { items });
+        } catch {
+            send(res, 503, { error: 'フォントを読み込めませんでした。再試行するかフォント名を入力してください。' });
+        }
         return true;
     }
     if (u.pathname === '/api/system/cache') {

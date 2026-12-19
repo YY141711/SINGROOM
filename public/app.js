@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { normalizeWindowFont, windowFontFamily } from './window-font.js';
+import { mountMediaControls } from './media-controls.js';
 import { controlIcon } from './control-icons.js';
 import { t as uiText } from './i18n.js';
 import { scoringPolicy } from './scoring-policy.js';
@@ -32,6 +34,9 @@ const params = new URLSearchParams(location.search);
 const workspace = params.get('touch');
 const touch = workspace === 'studio' || workspace === 'editor';
 document.body.dataset.workspace = touch ? 'tools' : 'display';
+for (const media of document.querySelectorAll('audio[controls],video[controls]')) {
+    if (media.id !== 'timelineAudio') mountMediaControls(media);
+}
 
 const player = touch ? null : new Player(state => {
     $('displayStop').disabled = state.phase === 'idle';
@@ -211,6 +216,12 @@ $('settings').onclick = () => {
         ? font
         : 'custom';
     $('customFont').value = font;
+    const windowFont = db.settings.windowFont || '';
+    $('windowFont').value = [...$('windowFont').options].some((o) => o.value === windowFont)
+        ? windowFont
+        : 'custom';
+    $('customWindowFont').value = windowFont;
+    windowFontPreview();
     $('lyricColorCode').value = db.settings.lyricColor || '#ff0000';
     colorPreview();
     fontPreview();
@@ -226,7 +237,39 @@ function fontPreview() {
     document.querySelector('.subtitle-preview').style.fontSize =
         Number($('lyricSize').value) * 7 + 'px';
 }
+function selectedWindowFont() {
+    return $('windowFont').value === 'custom' ? $('customWindowFont').value : $('windowFont').value;
+}
+function windowFontPreview() {
+    $('customWindowFontField').hidden = $('windowFont').value !== 'custom';
+    const family = windowFontFamily(selectedWindowFont());
+    $('windowFontPreview').style.fontFamily =
+        (family ? family + ', ' : '') + '"Noto Sans JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif';
+}
+$('windowFont').onchange = windowFontPreview;
+$('customWindowFont').oninput = windowFontPreview;
 $('lyricFont').onchange = fontPreview;
+$('detectFonts').onclick = async () => {
+    const button = $('detectFonts');
+    const status = $('fontStatus');
+    button.disabled = true;
+    try {
+        const { items } = await api('/api/system/fonts');
+        for (const id of ['lyricFont', 'windowFont']) {
+            const select = $(id);
+            const known = new Set([...select.options].map(option => option.value));
+            for (const font of items) {
+                if (!known.has(font)) select.add(new Option(font, font), select.options[select.length - 1]);
+            }
+        }
+        status.textContent = uiText('font.count', { 0: items.length });
+        fontPreview();
+    } catch (error) {
+        status.textContent = error.message;
+    } finally {
+        button.disabled = false;
+    }
+};
 $('customFont').oninput = fontPreview;
 $('lyricSize').oninput = fontPreview;
 function colorPreview() {
@@ -264,6 +307,8 @@ function readStudio() {
     }
     const color = $('lyricColorCode').value.trim();
     if (!CSS.supports('color', color)) return toast(uiText('app.fdc916ae0cdb'), false);
+    const windowFont = normalizeWindowFont(selectedWindowFont());
+    if (windowFont === null) return toast(uiText('font.invalid'), false);
     const currentDevices = readDevices();
     const mics = currentDevices.slice(0,4),
         enabled = mics.filter((id) => id !== 'off');
@@ -271,6 +316,7 @@ function readStudio() {
     const settings = {
         scoringPolicy: policy,
         language: $('displayLanguage').value,
+        windowFont,
         autoMicLatency: $('autoMicLatency').checked,
         experimentalCenteredPitch: $('experimentalCenteredPitch').checked,
         accompanimentLeakEnabled: $('accompanimentLeakEnabled').checked,
@@ -309,6 +355,7 @@ function conflictLabel(key) {
     const labels = {
         scoringPolicy: 'studio.policy', micLatency: 'studio.latency', mics: 'studio.inputs',
         standbyBgms: 'studio.standby', resultBgm: 'studio.result', standbyVideos: 'studio.videos',
+        windowFont: 'font.window',
     };
     if (labels[key]) return uiText(labels[key]);
     const id = { language: 'displayLanguage', lyricColor: 'lyricColorCode' }[key] || key;

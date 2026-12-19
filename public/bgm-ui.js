@@ -1,6 +1,7 @@
 import { t as uiText } from './i18n.js';
 // SPDX-License-Identifier: GPL-3.0-only
 import { $, db, api, toast } from './shared.js';
+import { mountMediaControls } from './media-controls.js';
 import { bgmTracks } from './performance-model.js';
 let selected = { standby: [], result: [] },
     pending = { standby: [], result: [] };
@@ -14,7 +15,6 @@ function render(kind) {
         const name = document.createElement('span');
         name.textContent = track.name;
         const audio = document.createElement('audio');
-        audio.controls = true;
         audio.preload = 'none';
         audio.src = track.url;
         const remove = document.createElement('button');
@@ -42,6 +42,7 @@ function render(kind) {
         audio.volume = track.volume ?? 1;
         label.append(volume, value);
         row.append(name, audio, label, remove);
+        mountMediaControls(audio);
         root.append(row);
     }
     pending[kind].forEach((file, index) => {
