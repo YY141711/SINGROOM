@@ -405,14 +405,11 @@ function render() {
     renderSongPage();
 }
 function navSelection() {
-    for (const [id, kind] of [
-        ['songSearchMode', 'title'],
-        ['artistSearchMode', 'artist'],
-    ]) {
-        const active = view === 'search' && !selectedArtist && $('searchField').value === kind;
-        $(id).setAttribute('aria-pressed', String(active));
-        $(id).classList.toggle('selected', active);
-    }
+    $('scoringToggle').classList.toggle('selected', view === 'scoring');
+    const songs = document.querySelector('#touchNav [data-view="home"]');
+    songs.classList.toggle('selected', ['home', 'search', 'discovery', 'history', 'song'].includes(view));
+    for (const item of document.querySelectorAll('#touchNav button, #usersButton'))
+        item.setAttribute('aria-current', item.classList.contains('selected') ? 'page' : 'false');
     for (const b of document.querySelectorAll('[data-discovery]'))
         b.classList.toggle(
             'selected',
@@ -479,8 +476,8 @@ function setView(v) {
         b.classList.toggle('selected', b.dataset.view === v);
     if (v === 'search') render();
     if (returning) restoreList(returning);
-    navSelection();
     $('usersButton').classList.toggle('selected', ['users', 'userDetail'].includes(v));
+    navSelection();
     window.dispatchEvent(new Event('viewchange'));
 }
 
@@ -715,9 +712,15 @@ $('keyboard').onclick = (e) => {
     keyboardOpen = true;
     render();
 };
-async function devices() {
-    const list = await navigator.mediaDevices.enumerateDevices(),
-        values = db.settings.mics || [db.settings.mic || '', 'off', 'off', 'off'];
+let deviceRequest = 0;
+async function devices(keepSelection = false) {
+    const request = ++deviceRequest;
+    const list = await navigator.mediaDevices.enumerateDevices();
+    if (request !== deviceRequest || !$('settingsDialog').open) return;
+    const output = keepSelection ? $('output').value : db.settings.output || '';
+    const values = keepSelection && $('mic').options.length
+        ? ['mic', 'mic1', 'mic2', 'mic3'].map((id) => $(id).value)
+        : db.settings.mics || [db.settings.mic || '', 'off', 'off', 'off'];
     for (const [i, id] of ['mic', 'mic1', 'mic2', 'mic3'].entries()) {
         const select = $(id);
         if (!select) continue;
@@ -754,9 +757,10 @@ async function devices() {
                     '</option>',
             )
             .join('');
-    if (db.settings.output && ![...$('output').options].some((o) => o.value === db.settings.output))
-        $('output').add(new Option(uiText('app.49375570c1a7'), db.settings.output));
-    $('output').value = db.settings.output || '';
+    if (output && ![...$('output').options].some((o) => o.value === output))
+        $('output').add(new Option(uiText('app.49375570c1a7'), output));
+    $('output').value = output;
+    $('leakMicIndex').dispatchEvent(new Event('devicesloaded'));
 }
 $('settings').onclick = () => {
     openBgmSettings();
@@ -826,7 +830,7 @@ $('lyricColorCode').oninput = colorPreview;
 $('micAccess').onclick = async () => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     try {
-        await devices();
+        await devices(true);
     } finally {
         stream.getTracks().forEach((t) => t.stop());
     }

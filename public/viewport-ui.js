@@ -104,7 +104,7 @@ function fitLists() {
     }
 }
 function fitPages() {
-    for (const id of ['touchHome', 'songPage', 'playerPanel', 'userDetailPage']) {
+    for (const id of ['songPage', 'playerPanel', 'userDetailPage']) {
         const root = document.getElementById(id);
         if (!root || !root.getClientRects().length) continue;
         if (id === 'userDetailPage' || id === 'songPage') {

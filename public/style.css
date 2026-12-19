@@ -26,14 +26,14 @@ select {
 button {
     cursor: pointer;
     border: 1px solid var(--line);
-    background: #262a36;
+    background: var(--control);
     color: #fff;
     border-radius: 9px;
     padding: 11px 15px;
     transition: 0.18s;
 }
 button:hover {
-    background: #393f50;
+    background: #403d46;
     border-color: #777;
 }
 button:disabled {
@@ -47,9 +47,9 @@ button.primary {
 }
 input,
 select {
-    background: #10131b;
+    background: var(--bg);
     color: #fff;
-    border: 1px solid #363b49;
+    border: 1px solid var(--line);
     border-radius: 8px;
     padding: 12px;
     width: 100%;

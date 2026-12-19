@@ -4,11 +4,11 @@
     display: none;
 }
 body.touch-mode {
-    --room-bg: #11151a;
-    --room-surface: #191e24;
-    --room-control: #262e36;
-    --room-accent: #66d9cc;
-    --room-selected: #20423f;
+    --room-bg: var(--bg);
+    --room-surface: var(--panel);
+    --room-control: var(--control);
+    --room-accent: var(--accent);
+    --room-selected: var(--selection);
     --room-muted: #aebbc5;
     --room-top: 110px;
     background: var(--room-bg);
@@ -29,13 +29,13 @@ body.touch-mode #touchNav {
     gap: 6px;
     height: 66px;
     min-height: 0;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 body.touch-mode
     :is(#touchNav, #touchHome, #searchPanel, #songPage, #remotePanel, #discoveryPage, #queuePanel)
     button:not(.danger, .primary, .selected, [aria-pressed='true'], .artist-link, .subtle) {
     background: var(--room-control);
-    border-color: #394550;
+    border-color: #49464f;
     color: #fafcfe;
 }
 body.touch-mode #touchNav button {
@@ -51,13 +51,13 @@ body.touch-mode
     :is(#touchNav, #touchHome, #searchPanel, #songPage, #remotePanel, #queuePanel)
     button:is(.selected, [aria-pressed='true']) {
     background: var(--room-selected);
-    color: #a8f3ea;
-    border-color: #458c86;
+    color: var(--accent-text);
+    border-color: var(--accent);
     box-shadow: inset 3px 0 var(--room-accent);
 }
 body.touch-mode :is(#searchPanel, #songPage, #remotePanel, #actionConfirmDialog) button.primary {
     background: var(--room-accent);
-    color: #10221f;
+    color: #210912;
     border-color: transparent;
 }
 body.touch-mode
@@ -66,61 +66,7 @@ body.touch-mode
     outline: 2px solid #f4d57d;
     outline-offset: 2px;
 }
-body.touch-mode #touchHome {
-    height: calc(100dvh - var(--room-top));
-    padding: 2vh 5vw 4vh;
-    box-sizing: border-box;
-}
-body.touch-mode #touchHome .section-label,
-body.touch-mode #searchPanel .section-label {
-    display: none;
-}
-body.touch-mode #touchHome h1 {
-    margin: 0;
-    font-size: clamp(1.4rem, 3vw, 2rem);
-}
-body.touch-mode #nowPlaying {
-    margin: 6px 0 16px;
-    color: var(--room-muted);
-}
-body.touch-mode #touchHome .home-grid {
-    grid-template-rows: 3fr 2fr;
-    gap: 14px;
-    height: calc(100% - 100px);
-}
-body.touch-mode #touchHome .home-grid button {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    min-height: 0;
-    gap: 12px;
-    padding: 8px;
-    font-size: clamp(1rem, 2vw, 1.375rem);
-    background: var(--room-surface);
-    border: 1px solid #36434d;
-}
-body.touch-mode #touchHome .home-grid button[data-search] {
-    background: #1c3033;
-    border-color: #38635f;
-    font-size: clamp(1.25rem, 2.5vw, 1.75rem);
-}
-body.touch-mode #touchHome .home-grid button span {
-    margin: 0;
-    height: 36px;
-    line-height: 1;
-    color: var(--room-accent);
-    font-size: 36px;
-}
-body.touch-mode #touchHome .home-grid button svg {
-    height: 100%;
-    width: auto;
-    stroke: currentColor;
-}
-body.touch-mode #touchHome .home-grid button[data-search] span {
-    height: 46px;
-}
+
 body.touch-mode:is(
         [data-view='search'],
         [data-view='song'],
@@ -389,7 +335,7 @@ body.touch-mode #remotePanel .remote-actions button {
             #queuePanel
         )
         button:enabled:not(.selected, [aria-pressed='true'], .primary, .danger):hover {
-        background: #313b44;
+        background: #3c3941;
         border-color: #627580;
     }
 }
@@ -414,17 +360,6 @@ body.touch-mode #remotePanel .remote-actions button {
     body.touch-mode #touchNav {
         height: 148px;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    body.touch-mode #touchHome .home-grid {
-        gap: 8px;
-    }
-    body.touch-mode #touchHome .home-grid button {
-        font-size: 0.875rem;
-        gap: 8px;
-        padding: 4px;
-    }
-    body.touch-mode #touchHome .home-grid button[data-search] {
-        font-size: 1rem;
     }
     body.touch-mode #searchPanel #searchWorkspace:not([hidden]) {
         grid-template-columns: minmax(0, 1fr);
@@ -713,7 +648,7 @@ body.touch-mode #userDetail .profile-view-buttons button {
 body.touch-mode :is(#userDetailPage, #usersPage, #historyPanel) button {
     color: #fafcfe;
     background: var(--room-control);
-    border: 1px solid #394550;
+    border: 1px solid #49464f;
     min-height: 44px;
     font-size: 1rem;
 }
@@ -835,7 +770,7 @@ body.touch-mode #historyPanel .history-row {
     body.touch-mode
         :is(#usersPage, #userDetailPage, #historyPanel)
         button:enabled:not(.selected):hover {
-        background: #313b44;
+        background: #3c3941;
         border-color: #627580;
     }
 }

@@ -38,61 +38,43 @@
         <link rel="stylesheet" href="touch-workspace.css" />
         <link rel="stylesheet" href="stage-workspace.css" />
         <link rel="stylesheet" href="production-workspace.css" />
+        <link rel="stylesheet" href="room-shell.css" />
     </head>
     <body>
         <header>
             <a class="logo" href="/">SING<span>ROOM</span><small>PORTABLE KARAOKE STUDIO</small></a>
             <div class="header-right">
-                <button id="openTouch">@@i18n:html.152a05d697bd@@</button
-                ><button id="full">@@i18n:html.a99db113e52e@@</button
-                ><button id="roomButton">@@i18n:html.4d877bb21259@@</button
-                ><time id="touchDate" class="touch-date"></time
+            <button id="usersButton">@@i18n:html.11f06de567b8@@</button>
+            <button id="touchSettings">@@i18n:html.cb1b6b6d462c@@</button>
+            <button data-command="stop" class="danger">@@i18n:html.bd885900da0b@@</button>
+                <button id="openTouch">@@i18n:html.152a05d697bd@@</button><button id="full">@@i18n:html.a99db113e52e@@</button><button id="roomButton">@@i18n:html.4d877bb21259@@</button><time id="touchDate" class="touch-date"></time
                 ><button id="settings">@@i18n:html.cb1b6b6d462c@@</button>
             </div>
         </header>
         <nav id="touchNav">
-            <button data-view="home">@@i18n:html.49339890223b@@</button
-            ><button id="songSearchMode" data-search="title" aria-pressed="true">
-                @@i18n:html.2fc4c4481ba8@@</button
-            ><button id="artistSearchMode" data-search="artist" aria-pressed="false">
-                @@i18n:html.45ea7c653700@@</button
-            ><button id="usersButton">@@i18n:html.11f06de567b8@@</button
-            ><button id="scoringToggle">@@i18n:html.a1caf9bb6dc5@@</button
-            ><button data-view="queue">@@i18n:html.b8e8bd457dd7@@</button
-            ><button data-view="remote">@@i18n:html.adf75d7b0498@@</button
-            ><button data-command="stop" class="danger">@@i18n:html.bd885900da0b@@</button
-            ><button id="touchSettings">@@i18n:html.cb1b6b6d462c@@</button>
+            <button data-view="home">@@i18n:html.49339890223b@@</button>
+            <button data-view="queue">@@i18n:html.b8e8bd457dd7@@</button>
+            <button data-view="remote">@@i18n:html.adf75d7b0498@@</button>
+            <button id="scoringToggle">@@i18n:html.a1caf9bb6dc5@@</button>
         </nav>
         <div id="touchHome" hidden>
-            <div class="section-label">YOUR KARAOKE ROOM</div>
             <h1>@@i18n:html.d46a3237d7e4@@</h1>
             <p id="nowPlaying">@@i18n:html.2f3ee0fc0581@@</p>
             <div class="home-grid">
-                <button data-search="artist">
-                    <span
-                        ><svg viewBox="0 0 48 48" aria-hidden="true">
-                            <circle cx="24" cy="14" r="8" />
-                            <path d="M10 43v-7c0-15 28-15 28 0v7" /></svg></span
-                    >@@i18n:html.de6e415bd10d@@</button
-                ><button data-search="title">
-                    <span
-                        ><svg viewBox="0 0 48 48" aria-hidden="true">
-                            <path d="M19 34V10l22-5v24M19 16l22-5" />
-                            <ellipse cx="12" cy="35" rx="7" ry="6" />
-                            <ellipse cx="34" cy="30" rx="7" ry="6" /></svg></span
-                    >@@i18n:html.a35f39fd43d0@@</button
-                ><button data-discovery="ranking"><span>♛</span>@@i18n:html.87bc786b7dbc@@</button
-                ><button data-discovery="genres">
-                    <span
-                        ><svg viewBox="0 0 48 48" aria-hidden="true">
-                            <rect x="4" y="4" width="16" height="16" rx="3" />
-                            <rect x="28" y="4" width="16" height="16" rx="3" />
-                            <rect x="4" y="28" width="16" height="16" rx="3" />
-                            <rect x="28" y="28" width="16" height="16" rx="3" /></svg></span
-                    >@@i18n:html.19dc0a9cf176@@</button
-                ><button data-view="history" class="home-history">
-                    <span>◷</span>@@i18n:html.94b842360f3f@@
+                <div class="home-search">
+            <button id="songSearchMode" data-search="title">
+                    @@i18n:html.a35f39fd43d0@@</button>
+            <button id="artistSearchMode" data-search="artist">
+                    @@i18n:html.de6e415bd10d@@</button>
+                </div>
+                <div class="home-browse">
+            <button data-discovery="ranking">@@i18n:html.87bc786b7dbc@@</button>
+            <button data-discovery="genres">
+                    @@i18n:html.19dc0a9cf176@@</button>
+            <button data-view="history" class="home-history">
+                    @@i18n:html.94b842360f3f@@
                 </button>
+                </div>
             </div>
         </div>
         <main>
@@ -1044,7 +1026,7 @@
                     /></label>
                 </div>
                 <label
-                    >@@i18n:html.7db4cf6a3714@@<select id="micTestIndex">
+                    >@@i18n:html.7db4cf6a3714@@<select id="micTestIndex" data-transient>
                         <option value="0">MIC 1</option>
                         <option value="1">MIC 2</option>
                         <option value="2">MIC 3</option>
@@ -1073,36 +1055,38 @@
                 <p id="micTestPitch"></p>
                 <p id="micTestDevice" class="muted"></p>
                 <p id="micTestStatus" role="status">@@i18n:html.79a19a235405@@</p>
-                <div class="leak-test-panel">
-                    <h4>@@i18n:leak.title@@</h4>
-                    <label
-                        ><input
-                            id="accompanimentLeakEnabled"
-                            type="checkbox"
-                        />@@i18n:leak.enable@@</label
-                    >
-                    <p class="muted">@@i18n:leak.help@@</p>
-                    <p class="muted">@@i18n:leak.quietHelp@@</p>
-                    <div class="row">
-                        <button id="leakTestStart" type="button">@@i18n:leak.start@@</button>
-                        <button id="leakTestStop" type="button" disabled>@@i18n:leak.stop@@</button>
-                    </div>
-                    <dl id="leakLevels" hidden>
-                        <div>
-                            <dt>@@i18n:leak.before@@</dt>
-                            <dd id="leakBefore"></dd>
-                        </div>
-                        <div>
-                            <dt>@@i18n:leak.after@@</dt>
-                            <dd id="leakAfter"></dd>
-                        </div>
-                        <div>
-                            <dt>@@i18n:leak.difference@@</dt>
-                            <dd id="leakDifference"></dd>
-                        </div>
-                    </dl>
-                    <p id="leakTestStatus" role="status"></p>
+            </section>
+            <section class="leak-test-panel">
+                <h3>@@i18n:leak.title@@</h3>
+                <label
+                    ><input
+                        id="accompanimentLeakEnabled"
+                        type="checkbox"
+                    />@@i18n:leak.enable@@</label
+                >
+                <label for="leakMicIndex">@@i18n:leak.target@@</label>
+                <select id="leakMicIndex" data-transient></select>
+                <p class="muted">@@i18n:leak.help@@</p>
+                <p class="muted">@@i18n:leak.quietHelp@@</p>
+                <div class="row">
+                    <button id="leakTestStart" type="button">@@i18n:leak.start@@</button>
+                    <button id="leakTestStop" type="button" disabled>@@i18n:leak.stop@@</button>
                 </div>
+                <dl id="leakLevels" hidden>
+                    <div>
+                        <dt>@@i18n:leak.before@@</dt>
+                        <dd id="leakBefore"></dd>
+                    </div>
+                    <div>
+                        <dt>@@i18n:leak.after@@</dt>
+                        <dd id="leakAfter"></dd>
+                    </div>
+                    <div>
+                        <dt>@@i18n:leak.difference@@</dt>
+                        <dd id="leakDifference"></dd>
+                    </div>
+                </dl>
+                <p id="leakTestStatus" role="status"></p>
             </section>
             <label
                 >@@i18n:html.0258b9a7232b@@<select id="output">

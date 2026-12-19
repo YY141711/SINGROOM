@@ -2,7 +2,7 @@
 /* Dimensions follow the stage, including windowed playback. */
 #stage {
     container-type: size;
-    --stage-accent: #66d9cc;
+    --stage-accent: var(--accent);
     --stage-muted: #c3ceda;
 }
 #stage #idle:not([hidden]) {
@@ -11,14 +11,14 @@
     place-content: center;
     justify-items: center;
     gap: 2.5cqh;
-    background: #10161e;
+    background: var(--bg);
     color: #fafcfe;
 }
 #stage #idle .orb {
     width: 13cqh;
     height: 13cqh;
     font-size: 8cqh;
-    background: #1d373b;
+    background: var(--selection);
     color: var(--stage-accent);
     box-shadow: none;
 }
@@ -38,7 +38,7 @@
     grid-template-rows: 5fr 12fr 8fr 11fr 55fr;
     padding: 6cqh 7cqw;
     text-shadow: none;
-    background: #10161e;
+    background: var(--bg);
     align-items: center;
     text-align: left;
 }
@@ -140,12 +140,12 @@
     padding: 1cqh 1cqw;
     font-size: min(2.3cqw, 4cqh);
     color: #fff;
-    background: #10161ef2;
+    background: #141317f2;
 }
 body:not(.touch-mode) #toast[data-kind='reservation'] {
-    background: #20423f;
+    background: var(--selection);
     color: #f4fffe;
-    border: 1px solid #66d9cc;
+    border: 1px solid var(--accent);
     top: 1vh;
     max-width: 86vw;
     font-size: min(2.1vw, 3.4vh);

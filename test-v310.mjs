@@ -121,10 +121,13 @@ test('Canvas scrubbing follows left hold without a playhead hit object', async (
     svg.onpointermove({ buttons: 0, clientX: 225, clientY: 50 });
     assert.equal(h.ctx.previewTime(), 3);
 });
-test('Home uses semantic icons, history spans second row, duration removes SONG', () => {
+test('Home separates search from browsing, duration removes SONG', () => {
     const html = fs.readFileSync(new URL('./public/index.html', import.meta.url), 'utf8');
     assert.ok(html.includes('class="home-history"'));
-    assert.ok(html.includes('<svg viewBox="0 0 48 48"'));
+    const home = html.slice(html.indexOf('id="touchHome"'), html.indexOf('<main>'));
+    assert.match(home, /home-search.*data-search="title".*data-search="artist"/s);
+    assert.match(home, /home-browse.*data-discovery="ranking".*data-discovery="genres".*home-history/s);
+    assert.doesNotMatch(home, /<svg|♛|◷/);
     assert.ok(!html.includes('<p class="section-label">SONG</p>'));
 });
 

@@ -17,7 +17,9 @@ const start = $('leakTestStart'),
     status = $('leakTestStatus');
 const results = new Map();
 let current;
-const selected = () => Number($('micTestIndex').value);
+const target = $('leakMicIndex');
+const inputs = ['mic', 'mic1', 'mic2', 'mic3'];
+const selected = () => Number(target.value);
 
 function renderResult(result) {
     $('leakLevels').hidden = !result;
@@ -131,11 +133,38 @@ async function capture(player, index, id, output, signal) {
 }
 
 export function setupLeakCalibration(player) {
-    start.disabled = !player;
-    if (!player) status.textContent = t('leak.main');
+    start.disabled = true;
+    target.disabled = true;
+    if (!player) {
+        status.textContent = t('leak.main');
+        target.add(new Option(t('leak.main'), ''));
+    }
     if (!player) return;
     const cancel = () => current?.abort();
     player.cancelLeakCalibration = cancel;
+    function refreshTarget() {
+        const previous = selected();
+        const options = inputs.map((id, index) => {
+            const device = $(id);
+            const name = device.selectedOptions[0]?.textContent || '—';
+            const option = new Option(`MIC ${index + 1} · ${name}`, String(index));
+            option.disabled = !device.options.length || device.value === 'off';
+            return option;
+        });
+        target.replaceChildren(...options);
+        target.selectedIndex = options[previous]?.disabled === false
+            ? previous : options.findIndex((o) => !o.disabled);
+        target.disabled = target.selectedIndex < 0;
+        if (target.disabled) target.add(new Option(t('leak.micOff'), '', true, true));
+        start.disabled = target.disabled || Boolean(current);
+    }
+    target.addEventListener('devicesloaded', () => {
+        cancel();
+        results.clear();
+        renderResult(null);
+        status.textContent = '';
+        refreshTarget();
+    });
     stop.onclick = cancel;
     $('settingsDialog').addEventListener('close', cancel);
     for (const id of ['micTestStart', 'micLatencyTestStart'])
@@ -148,11 +177,12 @@ export function setupLeakCalibration(player) {
         'mic3',
         'echoCancellation',
         'noiseSuppression',
-        'micTestIndex',
+        'leakMicIndex',
     ]) {
         $(id).addEventListener('change', () => {
             cancel();
-            if (id !== 'micTestIndex') results.clear();
+            if (id !== 'leakMicIndex') results.clear();
+            refreshTarget();
             status.textContent = '';
             renderResult(results.get(selected()));
         });
@@ -164,7 +194,7 @@ export function setupLeakCalibration(player) {
             return;
         }
         const index = selected(),
-            id = $(['mic', 'mic1', 'mic2', 'mic3'][index]).value;
+            id = $(inputs[index]).value;
         if (id === 'off') {
             status.textContent = t('leak.micOff');
             return;
@@ -176,7 +206,8 @@ export function setupLeakCalibration(player) {
         renderResult(null);
         status.textContent = t('leak.preparing');
         try {
-            void stopMicTest().catch(() => {});
+            await stopMicTest();
+            signal.throwIfAborted();
             const captured = await capture(player, index, id, $('output').value, signal);
             status.textContent = t('leak.analyzing');
             const result = await analyze(captured.samples, captured.rate, signal);
@@ -200,7 +231,7 @@ export function setupLeakCalibration(player) {
                 status.textContent = signal.aborted ? t('leak.canceled') : userMessage(error);
         } finally {
             current = null;
-            start.disabled = false;
+            refreshTarget();
             stop.disabled = true;
         }
     };

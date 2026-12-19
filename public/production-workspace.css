@@ -16,7 +16,7 @@
         margin: 0;
         padding: 10px 16px;
         min-height: 58px;
-        background: #191e24;
+        background: var(--panel);
     }
     :is(#addDialog, #settingsDialog) .song-editor-topbar button {
         min-height: 36px;
@@ -52,31 +52,31 @@
         line-height: 1.35;
         font-size: 0.9375rem;
         text-align: left;
-        background: #222a33;
+        background: transparent;
         color: #f2f6fa;
         border: 1px solid transparent;
     }
     #songForm .editor-category-nav > button[aria-current='page'],
     #settingsDialog .settings-sidebar button[aria-current='page'] {
-        color: #83e7dc;
-        background: #20423f;
-        border-color: #5bbdaf;
+        color: var(--accent-text);
+        background: var(--selection);
+        border-color: transparent;
     }
     #songForm .editor-category-nav > button:not([aria-current='page']):hover,
     #settingsDialog .settings-sidebar button:not([aria-current='page']):hover {
-        background: #313b44;
+        background: #3c3941;
     }
     #addDialog #editMaintenance {
         margin-top: auto;
     }
     #addDialog .preview-editor-entry {
-        box-shadow: inset 3px 0 #66d9cc;
+        box-shadow: inset 3px 0 var(--accent);
     }
     #songForm.desktop-song-editor > .settings-section,
     #settingsDialog .settings-content > .settings-section {
         padding: 16px;
         margin: 0;
-        background: #191e24;
+        background: var(--panel);
     }
     :is(#songForm, #settingsDialog) .settings-section > summary {
         font-size: 1.125rem;
@@ -100,15 +100,15 @@
     }
 }
 :is(#addDialog, #settingsDialog, #timelineDialog) {
-    --pink: #66d9cc;
-    background: #11151a;
+    --pink: var(--accent);
+    background: var(--bg);
     color: #e1e7ec;
 }
 #addDialog .song-editor-topbar button[type='submit'],
 #settingsDialog #saveSettings,
 #timelineDialog #timelineApply {
-    background: #66d9cc;
-    color: #10211f;
+    background: var(--accent);
+    color: #210912;
     font-weight: 700;
     border-color: transparent;
 }
@@ -145,7 +145,7 @@
     font-size: 0.8125rem;
 }
 #timelineDialog :is(.editor-inspector, .timeline-preview) {
-    background: #191e24;
+    background: var(--panel);
     padding: 8px;
     border-radius: 6px;
 }
@@ -176,7 +176,7 @@ body:has(#timelineDialog[open]) #toast {
     font-size: 0.9375rem;
     padding: 10px 16px;
     border: 1px solid #50606e;
-    background: #24313d;
+    background: #312e35;
     color: #fafcfe;
     border-radius: 6px;
     text-align: left;

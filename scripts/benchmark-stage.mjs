@@ -646,7 +646,7 @@ stage: try {
         settings: {
             ...(longEditor ? { language: 'en' } : {}),
             firstRunPending: false,
-            seenReleaseVersion: '3.8.0',
+            seenReleaseVersion: '3.9.0',
             scoring: !stageCheck && !migration,
             autoMicLatency: process.argv.includes('--auto-delay'),
             ...(process.argv.includes('--legacy-delay') ? { latency: 100 } : {}),

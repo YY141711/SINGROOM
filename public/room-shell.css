@@ -1,0 +1,270 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+:root {
+    --bg: #141317;
+    --panel: #201f25;
+    --control: #302e36;
+    --line: #413e48;
+    --muted: #beb9c3;
+    --accent: #ff5488;
+    --pink: var(--accent);
+    --accent-text: #ff91b2;
+    --selection: #472536;
+    --control-radius: 6px;
+}
+body > header :is(#usersButton, #touchSettings, [data-command="stop"]) {
+    display: none;
+}
+body.touch-mode > header {
+    height: 54px;
+    padding: 0 3vw;
+    background: var(--bg);
+}
+body.touch-mode header .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+body.touch-mode header .header-right :is(#usersButton, #touchSettings, [data-command="stop"]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 1rem;
+    background: var(--control);
+}
+body.touch-mode header .header-right [data-command="stop"].danger {
+    background: #502329;
+    color: #ffd9da;
+}
+body.touch-mode {
+    --room-top: 110px;
+}
+body.touch-mode #touchNav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: 56px;
+    padding: 4px 3vw;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+}
+body.touch-mode #touchNav button:not(.selected) {
+    background: transparent !important;
+    color: #edeaf0 !important;
+    border: 0;
+}
+body.touch-mode #touchNav button.selected,
+body.touch-mode header #usersButton.selected {
+    color: var(--accent-text) !important;
+    background: var(--selection) !important;
+    border: 0;
+}
+body.touch-mode #touchHome {
+    height: calc(100dvh - var(--room-top));
+    padding: clamp(16px, 5vh, 56px) 6vw;
+    text-align: left;
+    background: var(--bg);
+}
+body.touch-mode #touchHome:not([hidden]) {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    align-content: stretch;
+    justify-items: stretch;
+}
+body.touch-mode #touchHome h1 {
+    margin: 0;
+    font-size: clamp(1.4rem, 3vw, 2rem);
+}
+body.touch-mode #nowPlaying {
+    margin: 6px 0 20px;
+    color: var(--muted);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+body.touch-mode #touchHome .home-grid {
+    display: grid;
+    grid-template: 1fr / 3fr 2fr;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    min-height: 0;
+    gap: 16px;
+    margin: 0;
+}
+.home-search, .home-browse {
+    display: grid;
+    grid-auto-rows: 1fr;
+    gap: 12px;
+    min-height: 0;
+}
+body.touch-mode #touchHome .home-grid button {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    grid-column: auto;
+    grid-row: auto;
+    padding: 8px 3vw;
+    justify-content: flex-start;
+    align-items: center;
+    text-align: left;
+    display: flex;
+    flex-direction: row;
+    background: var(--panel) !important;
+    border: 1px solid var(--line);
+    font-size: clamp(1.05rem, 2vw, 1.6rem);
+    font-weight: 600;
+}
+body.touch-mode #touchHome .home-search button {
+    background: var(--control) !important;
+    font-size: clamp(1.25rem, 2.7vw, 2rem);
+}
+body.touch-mode #touchHome .home-search button:first-child {
+    background: var(--accent) !important;
+    color: #210912;
+}
+body :is(button, input, select, textarea):not(.avatar, [type="range"], [type="radio"]) {
+    border-radius: var(--control-radius);
+}
+body button {
+    background-image: none !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+    transition: filter 100ms;
+}
+body button.primary:not(:disabled) {
+    background-color: var(--accent) !important;
+    color: #210912 !important;
+    border-color: transparent !important;
+}
+@media (hover: hover) {
+    body button:enabled:hover {
+        filter: brightness(1.13);
+    }
+    body.touch-mode #touchNav button:not(.selected):hover {
+        background: var(--control) !important;
+    }
+}
+body button:enabled:active {
+    filter: brightness(0.78);
+}
+#leakMicIndex {
+    width: 100%;
+    margin-block: 6px 12px;
+}
+@media (max-width: 850px) {
+    body.touch-mode #touchNav {
+        height: 56px;
+        grid-template-columns: 1fr 1.4fr 1.25fr 1fr;
+        gap: 4px;
+    }
+    body.touch-mode header :is(.logo small, #touchDate) {
+        display: none;
+    }
+}
+@media (max-width: 600px) {
+    body.touch-mode header .logo {
+        display: none;
+    }
+    body.touch-mode header .header-right {
+        width: 100%;
+    }
+    body.touch-mode header .header-right :is(#usersButton, #touchSettings, [data-command="stop"]) {
+        flex: 1;
+        padding: 0 3px;
+        font-size: .875rem;
+    }
+    body.touch-mode #touchHome .home-grid {
+        grid-template: 2fr 3fr / 1fr;
+        gap: 8px;
+    }
+    .home-search, .home-browse {
+        gap: 8px;
+    }
+}
+@media (max-height: 540px) {
+    body.touch-mode #touchHome {
+        padding: 6px 3vw;
+    }
+    body.touch-mode #touchHome h1 {
+        display: none;
+    }
+    body.touch-mode #nowPlaying {
+        margin: 0 0 4px;
+    }
+    body.touch-mode #touchHome .home-grid {
+        grid-row: 3;
+        grid-template: 1fr / 1fr 1fr;
+        gap: 6px;
+    }
+}
+@media (min-width: 1100px) {
+    body.touch-mode:not(.compact-search) {
+        --room-top: 68px;
+    }
+    body.touch-mode:not(.compact-search) > header {
+        height: var(--room-top);
+        background: var(--panel);
+        padding: 0 2vw;
+    }
+    body.touch-mode:not(.compact-search) #touchNav {
+        position: absolute;
+        top: 0;
+        left: max(15vw, 172px);
+        width: min(46vw, 660px);
+        height: var(--room-top);
+        padding: 10px 0;
+        border: none;
+    }
+}
+@media (max-width: 420px) {
+    body.touch-mode #touchNav button {
+        font-size: .8125rem;
+        padding: 1px;
+    }
+}
+body.touch-mode #touchHome .home-search button:first-child {
+    color: #220a13 !important;
+}
+body.touch-mode #touchHome .home-grid button:hover {
+    border-color: var(--accent-text);
+}
+body.touch-mode #touchHome .home-grid button:focus-visible {
+    outline: 3px solid white;
+    outline-offset: 2px;
+}
+#settingsDialog .leak-test-panel {
+    max-width: 48rem;
+    margin: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+#settingsDialog .leak-test-panel :is(p, label, select, h3) {
+    margin: 0;
+    line-height: 1.55;
+}
+#settingsDialog .leak-test-panel label:has(input) {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+#settingsDialog .leak-test-panel .row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+}
+#settingsDialog #leakTestStart:enabled {
+    background: var(--accent);
+    color: #210912;
+}
+#settingsDialog .leak-test-panel > h3 {
+    display: none;
+}
+#settingsDialog .leak-test-panel :is(label, p, button) {
+    font-size: .9375rem;
+}
+#settingsDialog .leak-test-panel .row button {
+    min-height: 44px;
+}
