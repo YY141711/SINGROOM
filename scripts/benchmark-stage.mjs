@@ -265,6 +265,106 @@ async function verifyPhoneSearch(page) {
     }
 }
 
+async function verifyRoomTools(page, song) {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.setDefaultTimeout(6500);
+    const shot = async name => {
+        if (process.env.SINGROOM_SCREEN_DIR)
+            await page.screenshot({path:join(process.env.SINGROOM_SCREEN_DIR, name + '.png')});
+    };
+    const readRoom = async () => (await fetch(base + '/api/library')).json();
+    const open = key => page.click('#roomBar [data-do='+key+']');
+    await page.goto(base+'/?touch=1');
+    await open('users');
+    await page.click('[data-do=personEdit]');
+    await page.fill('#personForm [name=name]', 'Test singer');
+    await page.check('#personForm [name=guide]');
+    await page.click('#personForm .primary');
+    await page.getByText('Test singer',{exact:true}).click();
+    const id = (await readRoom()).users.find(u=>u.name==='Test singer').id;
+    await page.click('[data-value=favorites]');
+    await open('home');
+    await page.click('[data-do=song]');
+    await page.click('[data-do=preview]');
+    await page.waitForFunction(()=>document.querySelector('#clip')?.readyState>=1);
+    await page.click('[data-do=cancel]');
+    await page.click('[data-do=favorite]');
+    await page.click('[data-do=star]');
+    await page.waitForFunction(async () => (await (await fetch('/api/library')).json()).users.some(u=>u.favorites?.length));
+    await page.reload();
+    await open('users');
+    await page.click('[data-do=profile][data-value=guest]');
+    assert.equal(await page.locator('[data-value=favorites]').count(),0);
+    await page.click('[data-do=back]');
+    await page.getByText('Test singer',{exact:true}).click();
+    await page.click('[data-value=favorites]');
+    await page.waitForSelector('#rows [data-do=song]');
+    await shot('profile312');
+    await page.click('#rows [data-do=song]');
+    await page.click('[data-do=back]');
+    assert.equal(await page.locator('.browse .active').getAttribute('data-value'),'favorites');
+    await open('scoring');
+    await page.click('[data-do=mode][data-value=ai]');
+    await page.waitForFunction(()=>document.querySelector('#modelState')?.textContent.includes('セットアップ'));
+    await shot('score312');
+    assert.equal(await page.getAttribute('.explain .primary','aria-disabled'),'true');
+    await page.click('[data-do=modelTools]');
+    await page.click('[data-do=cancel]');
+    await page.click('[data-do=mode][data-value=normal]');
+    if (await page.isVisible('.modes .danger')) await page.click('.modes .danger');
+    await page.waitForSelector('.explain .primary[aria-disabled=false]');
+    await page.click('.explain .primary');
+    await page.waitForSelector('.modes .danger');
+    assert.equal((await readRoom()).settings.scoring,true);
+    await open('remote');
+    await page.click('[data-do=fineTune]');
+    assert.equal(await page.locator('#offsets button:disabled').count(),6);
+    await page.click('[data-do=cancel]');
+    await open('more');
+    await page.click('a[href*="touch=studio"]');
+    await page.waitForSelector('#settingsDialog[open]');
+    await shot('studio312');
+    const search = '.studio-rail input[type=search]';
+    await page.fill(search,'遅延');
+    await page.press(search,'Enter');
+    await page.waitForSelector('#micTestIndex');
+    await shot('mic312');
+    await page.fill(search,'');
+    for (const width of [1280,768,375]) {
+        await page.setViewportSize({width,height:800});
+        for(const b of await page.locator('.studio-rail button').all()) {
+            await b.click();
+            const excess = await page.evaluate(()=> {
+                const el=document.querySelector('.settings-content');
+                return el.scrollWidth-el.clientWidth;
+            });
+            assert.ok(excess<=2, [width,await b.innerText(),excess].join(' '));
+        }
+    }
+    await page.setViewportSize({width:1280,height:800});
+    await page.fill(search,'ノイズ除去');
+    await page.press(search,'Enter');
+    const initial=await page.isChecked('#noiseSuppression');
+    await page.click('#noiseSuppression');
+    // A change on the playback PC must survive an unrelated controller save.
+    await post('/api/change',{action:'settings',settings:{output:'external-output',mics:['external-input','off','off','off']}});
+    await page.click('#saveSettings');
+    await page.waitForSelector('#roomBar [data-do=users]');
+    const stored=(await readRoom()).settings;
+    assert.equal(stored.output,'external-output');
+    assert.equal(stored.mics[0],'external-input');
+    assert.equal((await readRoom()).settings.noiseSuppression,!initial);
+    await open('users');
+    await page.getByText('Test singer',{exact:true}).click();
+    await page.click('[data-do=personEdit]');
+    await page.click('[data-do=erasePerson]');
+    await page.click('[data-do=apply]');
+    await page.waitForSelector('.people-grid');
+    assert.ok(!(await readRoom()).users.some(u=>u.id===id));
+    assert.deepEqual(errors,[]);
+    console.log('PASS room tools');
+}
 async function verifyController(page, song) {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -311,7 +411,8 @@ async function verifyController(page, song) {
             await page.press('#search','Enter');
             await page.click('[data-do=song][data-value="song1"]');
             await page.click('[data-do=reserve][data-value=regular]');
-            await page.selectOption('#singer','listener');
+            await page.click('.singers label:has(input[value=listener])');
+            assert.ok(await page.isVisible('#reserveFavorite'));
             await page.click('[data-do=cancel]');
             await page.click('#roomBar [data-do=remote]');
             await page.waitForSelector('.mix');
@@ -711,7 +812,7 @@ stage: try {
         settings: {
             ...(longEditor ? { language: 'en' } : {}),
             firstRunPending: false,
-            seenReleaseVersion: '3.11.0',
+            seenReleaseVersion: '3.12.0',
             scoring: !stageCheck && !migration,
             experimentalCenteredPitch: process.argv.includes('--centered'),
             autoMicLatency: process.argv.includes('--auto-delay'),
@@ -809,6 +910,10 @@ stage: try {
         await verifyStandby(page, song);
         break stage;
     }
+    if (process.argv.includes('--room-tools')) {
+        await verifyRoomTools(page,song);
+        break stage;
+    }
     if (longEditor) {
         await verifyLongEditor(page, song);
         break stage;
@@ -827,7 +932,7 @@ stage: try {
         await page.press('#search', 'Enter');
         await page.click('[data-do=song][data-value="check-noise"]');
         await page.click('[data-do=reserve][data-value=regular]');
-        await page.selectOption('#singer','singer');
+        await page.click('.singers label:has(input[value=singer])');
         await page.click('[data-do=apply]');
         await firstStage.waitForFunction(() =>
             document.querySelector('#rollingLyrics').textContent.includes('First'),

@@ -661,7 +661,8 @@ export class Player {
                 ? mixValue('guide', options.guideLevel)
                 : (db.settings.guideVolume ?? 0.18);
         this.lastGuideSetting = db.settings.guideVolume;
-        this.mix.melody = initialMelodyVolume(this.song, options, db.settings);
+        const prefersMelody = db.users?.find(user => user.id === this.userId)?.settings?.guide;
+        this.mix.melody = initialMelodyVolume(this.song, options, db.settings, prefersMelody);
         this.lastMelodySetting = db.settings.melodyVolume;
         this.bgm.pause();
         $('standbyVideo').pause();

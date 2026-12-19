@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { mountRoomPages } from './desk-room.js';
 import { $, db, channel, reload, toast } from './shared.js';
 import { language, t } from './i18n.js';
-import { esc, normalize, effectiveCues } from './model.js';
+import { versionsFor } from './song-info-model.js';
+import { esc, normalize, effectiveCues, vocalBounds, rubyHTML } from './model.js';
 import { allGenres, genreOf, knownTags, songsForArtist, personKey } from './catalog.js';
 import { keyValue } from './room-model.js';
 import { rankedSongs } from './ranking-model.js';
@@ -195,11 +197,17 @@ function detail() {
     const s=song(screen.id);
     if (!s) return back();
     const guide=s.guideVocal?.url;
-    page.innerHTML=heading(duration(s.duration),tool('song',t('desk.preview.edit'),s.id)+tool('edit',t('desk.edit'),s.id))+
+    const versions=versionsFor(s,db.songs);
+    const parent=song(s.originalSongId);
+    if (parent) versions.unshift(parent);
+    page.innerHTML=heading(duration(s.duration),tool('edit',t('desk.edit'),s.id))+
         `<section class="detail"><div class="meta"><small>${esc(genreOf(s))}</small>
         <h1>${esc(s.title)}</h1>${s.artist?button('artist',esc(s.artist),personKey(s.artist)):''}
         <p>${esc([s.lyricist,s.composer,s.year].filter(Boolean).join(' / '))}</p>
-        ${effectiveCues(s).length?button('lyrics',t('desk.lyrics'),s.id):''}</div>
+        <div class="songLinks">
+        ${button('preview',t('song-page.2c63c54e2e00'),s.id)}
+        ${versions.map(x=>button('song',esc(x.versionLabel || x.title),x.id)).join('')}${effectiveCues(s).length?button('lyrics',t('desk.lyrics'),s.id):''}
+        ${db.users.some(u=>u.id!=='guest')?button('favorite',t('room.favorites'),s.id):''}</div></div>
         <div class="reserve"><h2>${t('desk.key')}</h2>
         <div class="tabs">${button('pitch','−','-1')}<b id="pitch">${signed(screen.pitch)}</b>
         ${button('pitch','+','1')}${button('pitch',t('desk.original'),'0')}</div>
@@ -214,15 +222,22 @@ function reserve(mode) {
     if (!s) return;
     const key=mode==='original'?0:screen.pitch;
     const guideLevel=[0,.18,.65][screen.level];
-    const users=db.users?.length?db.users:[{id:'guest',name:t('desk.guest')}];
+    let selectedUser;
     dialog(mode==='first'?t('desk.sing.next'):t('desk.check.reservation'),
         `<strong>${esc(s.title)}</strong><p>${esc(s.artist)} / ${t('desk.key')} ${signed(key)}</p>
-        <label>${t('desk.singer')}<select id="singer">${users.map(u=>`<option value="${esc(u.id)}" ${u.id==='guest'?'selected':''}>${esc(u.name)}</option>`).join('')}</select></label>`,
-        t('desk.reserve'),()=>{
-            send('queue',{songId:s.id,userId:$('singer').value,priority:mode==='first',key,guide:!!guideLevel,guideLevel});
-            toast(t('desk.reservation.request.sent'),false);
-            back();
+        ${roomPages.singerOptions(s.id)}`,t('desk.reserve'),async()=>{
+            try {
+                const userId=await selectedUser();
+                await channel.send({type:'command',cmd:'queue',value:{
+                    songId:s.id,userId,priority:mode==='first',key,guide:!!guideLevel,guideLevel,
+                }});
+                toast(t('desk.reservation.request.sent'),false);
+                if (screen.id===s.id) back();
+            } catch (err) {
+                toast(err.message,false);
+            }
         });
+    selectedUser=roomPages.bindSinger(s.id);
 }
 function queue() {
     const items=room.queue;
@@ -246,12 +261,51 @@ function changeQueue(action,id) {
     });
 }
 const mixers={key:t('desk.key'),tempo:t('desk.tempo'),audio:t('desk.music'),mic:t('desk.mic'),echo:t('desk.echo'),guide:t('desk.guide.vocal'),melody:t('desk.guide.melody')};
+function preview(id) {
+    const s = song(id);
+    if (!s) return;
+    const start = Math.max(0,vocalBounds(s).start || 0);
+    const first = effectiveCues(s).find(c=>c.text && c.kind!=='interlude');
+    const source = s.analysisSource || s;
+    const ok = source.type==='file' && source.url?.startsWith('/media/');
+    dialog(esc(s.title), '<p>'+esc(first?.text || '')+'</p><p id="clipInfo">'+
+        (ok ? start.toFixed(1)+t('song-page.7749ba91bc69') : t('song-page.63f560db99c2'))+
+        '</p>'+(ok?'<audio controls id="clip"></audio>':''));
+    if (!ok) return;
+    const media=$('clip'), info=$('clipInfo');
+    media.onloadedmetadata=()=>{media.currentTime=Math.min(start,media.duration);};
+    media.onplay=()=>{
+        if (media.currentTime<start || media.currentTime>=start+15) media.currentTime=start;
+    };
+    media.ontimeupdate=()=>{
+        if (media.currentTime>=start+15) media.pause();
+    };
+    media.onerror=()=>{info.textContent=t('song-page.96c5f9569cce');};
+    modal.addEventListener('close',()=>{
+        media.onerror=null;
+        media.pause();
+        media.removeAttribute('src');
+        media.load();
+    },{once:true});
+    media.src=source.url;
+}
+function fineTune() {
+    const controls=['lyric','video','score'].map(k=>
+        '<div><label for="offset-'+k+'">'+t('room.'+k)+'</label>'+
+        button('adjust','−',k+'Earlier')+'<output id="offset-'+k+'"></output>'+
+        button('adjust','+',k+'Later')+'</div>');
+    dialog(t('desk.fine.tuning'),'<div id="offsets" class="mix">'+controls.join('')+
+        '</div><p>'+t('room.adjustHelp')+'</p>');
+    $('offsets').dataset.song=room.songId || '';
+    sync();
+}
 function remote() {
-    page.innerHTML=heading(t('desk.remote'),tool('remote',t('desk.fine.tuning')))+
+    page.innerHTML=heading(t('desk.remote'),button('fineTune',t('desk.fine.tuning')))+
         `<section class="remote"><div class="mix">${Object.entries(mixers).map(([k,label])=>
             `<div><label for="out-${k}">${label}</label>${button('minus','−',k)}
             <output id="out-${k}"></output>${button('plus','+',k)}</div>`).join('')}</div>
         <section class="deck"><strong id="playing"></strong>
+        <input id="position" type="range" aria-label="${t('room.seek')}" min="0" step="0.1" disabled>
         <div class="tabs">${button('command','−10 '+t('desk.s'),'rewind')}${button('command','+10 '+t('desk.s'),'forward')}</div>
         ${button('command',t('desk.play.pause'),'pause','primary')}
         <div class="pair">${button('confirm',t('desk.restart'),'restart')}${button('lyrics',t('desk.lyrics'))}
@@ -259,6 +313,17 @@ function remote() {
         <div class="tabs">${button('output',t('desk.speakers'),'speakers')}${button('output',t('desk.headphones'),'headphones')}</div>
         </section></section>`;
 }
+let sliding=false;
+page.addEventListener('input', e=>{
+    if (e.target.id==='position') sliding=true;
+});
+page.addEventListener('change', e=>{
+    if (e.target.id==='position') {
+        sliding=false;
+        send('seek',Number(e.target.value));
+    }
+});
+page.addEventListener('pointercancel',()=>sliding=false);
 function sync() {
     const now=song(room.songId);
     text('current',now?.title||t('desk.idle'));
@@ -267,6 +332,18 @@ function sync() {
     if (screen.name==='queue' && queueSignature!==JSON.stringify(room.queue)) queue();
     if (screen.name!=='remote') return;
     text('playing',now?.title||t('desk.idle'));
+    const seek=$('position');
+    seek.disabled=room.phase!=='playing' || !room.duration;
+    if (!sliding) {
+        seek.max=room.duration || 1;
+        seek.value=room.time || 0;
+    }
+    if (modal.open && $('offsets')) {
+        if ($('offsets').dataset.song!==(room.songId || '')) modal.close();
+        for (const k of ['lyric','video','score'])
+            text('offset-'+k,Number(room.offsets?.[k]||0).toFixed(1)+' '+t('desk.s'));
+        for (const b of $('offsets').querySelectorAll('button')) b.disabled=room.phase!=='playing';
+    }
     const available=guideAvailability(now,room.phase);
     for (const k of Object.keys(mixers)) {
         const off=k==='guide'?!available.vocal:k==='melody'?!available.melody:false;
@@ -278,12 +355,14 @@ function sync() {
 }
 function render() {
     sizing?.disconnect();
+    sliding=false;
     composing=false;
     const name=screen.name;
     page.dataset.screen=name;
     page.scrollTop=0;
     for (const b of $('roomBar').querySelectorAll('button'))
-        b.classList.toggle('active',b.dataset.do===(['remote','queue'].includes(name)?name:'home'));
+        b.classList.toggle('active',b.dataset.do===(['remote','queue','users','scoring'].includes(name)?name:name==='profile'?'users':'home'));
+    if (roomPages.draw(screen)) return restorePosition();
     if (name==='home') home();
     else if (name==='search') search();
     else if (name==='song') detail();
@@ -298,6 +377,9 @@ function render() {
         page.innerHTML=heading(genres?t('desk.genre'):t('desk.tags'))+'<div class="facets">'+
             (values.map(v=>button(genres?'genre':'tag',esc(v),v)).join('')||t('desk.no.tags.yet'))+'</div>';
     }
+    restorePosition();
+}
+function restorePosition() {
     if ($('rows')) $('rows').scrollTop=screen.scroll||0;
     page.querySelectorAll('button,a')[screen.focus]?.focus({preventScroll:true});
     sync();
@@ -316,8 +398,10 @@ document.addEventListener('click',e=>{
             if (screen.name!==action) go({name:action});
             break;
         case 'more': return dialog(t('desk.manage'),'<div class="tools">'+tool('add',t('desk.add.song'))+
-            tool('settings',t('desk.studio.settings'))+tool('classic',t('desk.classic.controls'))+'</div>');
-        case 'history': return location.assign('/?touch=classic&tool=history');
+            '<a href="/?touch=studio">'+t('desk.studio.settings')+'</a>'+tool('classic',t('desk.classic.controls'))+'</div>');
+        case 'history': case 'users': case 'scoring':
+            if (screen.name!==action) go({name:action});
+            break;
         case 'tab': screen.tab=v; home(); break;
         case 'search': return go(browse(v));
         case 'genre': case 'tag': return go({...browse(),[action]:v,done:true});
@@ -339,11 +423,16 @@ document.addEventListener('click',e=>{
         case 'apply': {
             const fn=pending; pending=null; modal.close();fn?.();break;
         }
+        case 'preview':return preview(v);
+        case 'fineTune':return fineTune();
+        case 'adjust':
+            if (room.phase==='playing' && $('offsets')?.dataset.song===room.songId) send(v);
+            return;
         case 'lyrics': {
             const s=song(v||room.songId);
             if (!s) return toast(t('desk.idle'),false);
             return dialog(esc(s.title),'<div class="lyrics">'+
-                esc(effectiveCues(s).map(c=>c.text).join('\n')||s.lyricText||t('desk.no.lyrics.yet'))+'</div>');
+                (effectiveCues(s).map(c=>rubyHTML(c,s.furigana!==false && !c.chorus)).join('\n')||esc(s.lyricText||t('desk.no.lyrics.yet')))+'</div>');
         }
         case 'up':case 'down':case 'remove':return changeQueue(action,v);
         case 'output':return send('playbackEnvironment',v);
@@ -352,6 +441,7 @@ document.addEventListener('click',e=>{
             if (v==='key') return send(up?'keyUp':'keyDown');
             return send('mix',{kind:v,value:Math.round(((room.mix?.[v]??1)+(up ? .05:-.05))*100)/100});
         }
+        default: return roomPages.action(action,v,b);
         case 'command':return send(v);
         case 'confirm':return dialog(b.textContent,esc(song(room.songId)?.title),t('desk.confirm'),()=>send(v));
     }
@@ -361,10 +451,11 @@ document.addEventListener('keydown',e=>{
     if (e.key==='Escape' && !modal.open && !e.isComposing && !e.target.matches('input,select')) back();
 });
 $('roomBar').innerHTML='<strong>SING<span>ROOM</span></strong>'+button('home',t('desk.songs'))+
-    button('queue',t('desk.queue'))+button('remote',t('desk.remote'))+tool('scoring',t('desk.scoring'))+
-    tool('users',t('desk.users'))+button('more',t('desk.manage'));
+    button('queue',t('desk.queue'))+button('remote',t('desk.remote'))+button('scoring',t('desk.scoring'))+
+    button('users',t('desk.users'))+button('more',t('desk.manage'));
 $('session').innerHTML=button('remote','<small>'+t('desk.now')+'</small><b id="current"></b><time id="clock"></time>')+
     button('queue','<small>'+t('desk.next')+'</small><b id="next"></b>');
+const roomPages=mountRoomPages({page,button,rows,go,back,render,dialog,current:()=>screen});
 channel.onmessage=async ({data:d})=>{
     if (d.type==='state') {
         room=d.state;
@@ -372,6 +463,7 @@ channel.onmessage=async ({data:d})=>{
     } else if (d.type==='refresh') {
         try {
             await reload();
+            roomPages.status();
             if (language!==(db.settings.language||'ja')) return location.reload();
             if (screen.name==='search') results();
             else if (!modal.open && screen.name!=='remote') render();

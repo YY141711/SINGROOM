@@ -42,32 +42,120 @@ unsaved.setAttribute('role', 'status');
 unsaved.hidden = true;
 unsaved.textContent = t('editor.unsaved');
 save.before(unsaved);
+// Settings share the same controls in the player and controller. Classify by the
+// owned control, never by translated text or the position of a generated group.
+const byId = id => document.getElementById(id);
+const groupFor = id => byId(id).closest('.settings-section');
+const devices = groupFor('mic');
+devices.querySelector('summary').textContent = t('room.devices');
+function section(key, elements) {
+    const group = document.createElement('details');
+    group.className = 'settings-section';
+    const summary = document.createElement('summary');
+    summary.textContent = t(key);
+    group.append(summary,...elements);
+    return group;
+}
+const field = id => byId(id).closest('label');
+const sound = section('room.sound', [
+    field('noiseSuppression'),field('echoCancellation'),field('echoCancellation').nextElementSibling,
+    field('echoEnabled'),field('echoEnabled').nextElementSibling,field('echoLevel'),field('echoDelay'),
+]);
+const scoring = section('room.criteria', [
+    field('scoring'),field('experimentalCenteredPitch'),byId('centeredPitchHelp'),
+    field('octaveScoring'),root.querySelector('.precision-settings'),
+]);
+const categories = {
+    audio:[devices,groupFor('micTestStart'),groupFor('leakMicIndex'),sound,scoring],
+    studio:[groupFor('lyricFont'),groupFor('standbyBgmFile'),groupFor('assetKind'),groupFor('newGenre')],
+};
+const included = new Set(Object.values(categories).flat());
+categories.system = groups.filter(group => !included.has(group));
+const rail = document.createElement('div');
+rail.className='studio-rail';
+layout.prepend(rail);
+const search=document.createElement('input');
+search.type='search';
+search.dataset.transient='';
+search.placeholder=t('room.findSetting');
+search.setAttribute('aria-label',search.placeholder);
+rail.append(search,nav);
+const title=document.createElement('h3');
+content.prepend(title);
+const links=new Map();
+const empty=document.createElement('p');
+empty.textContent=t('room.noSetting');
+empty.hidden=true;
+empty.setAttribute('role','status');
 function activate(selected) {
-    for (const [index, group] of groups.entries()) {
-        group.hidden = group !== selected;
-        group.open = true;
-        nav.children[index].setAttribute('aria-current', group === selected ? 'page' : 'false');
+    for (const [group,btn] of links) {
+        if (!group.hidden && group!==selected) {
+            for (const stop of group.querySelectorAll('#micTestStop,#leakTestStop'))
+                if (!stop.disabled) stop.click();
+        }
+        group.hidden=group!==selected;
+        group.open=true;
+        btn.setAttribute('aria-current',group===selected?'page':'false');
     }
-    root.scrollTop = 0;
-    if (selected.contains(document.getElementById('cacheItems'))) refreshCache();
+    title.textContent=links.get(selected).textContent;
+    content.scrollTop=0;
+    if (selected.contains(byId('cacheItems'))) refreshCache();
 }
-for (const group of groups) {
-    const summary = group.querySelector('summary');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = summary.textContent;
-    button.onclick = () => activate(group);
-    nav.append(button);
-    summary.addEventListener('click', (event) => event.preventDefault());
-    summary.tabIndex = -1;
-    content.append(group);
+for (const [key,items] of Object.entries(categories)) {
+    const list=document.createElement('div');
+    const heading=document.createElement('strong');
+    heading.textContent=t('room.section.'+key);
+    list.append(heading);
+    nav.append(list);
+    for (const group of items) {
+        const summary=group.querySelector('summary');
+        const btn=document.createElement('button');
+        btn.type='button';
+        btn.textContent=summary.textContent.trim();
+        btn.onclick=()=>activate(group);
+        btn.dataset.section=group.querySelector('[id]')?.id || key;
+        links.set(group,btn);
+        list.append(btn);
+        summary.hidden=true;
+        group.hidden=true;
+        content.append(group);
+    }
 }
-if (groups.length) activate(groups[0]);
-root.addEventListener(
-    'invalid',
-    (event) => {
-        const group = event.target.closest('.settings-section');
-        if (groups.includes(group)) activate(group);
-    },
-    true,
-);
+nav.append(empty);
+save.type='button';
+function filter() {
+    const query=search.value.trim().normalize('NFKC').toLowerCase();
+    for (const [group,btn] of links) {
+        const labels=[...group.querySelectorAll('label,summary,h3,h4,button')];
+        btn.hidden=!!query && !labels.some(label=>label.textContent.normalize('NFKC').toLowerCase().includes(query));
+        btn.parentElement.hidden=!btn.parentElement.querySelector('button:not([hidden])');
+    }
+    empty.hidden=!!nav.querySelector('button:not([hidden])');
+}
+search.oninput=filter;
+search.onkeydown=e=>{
+    if (e.isComposing) return;
+    if (e.key==='Enter') {
+        e.preventDefault();
+        nav.querySelector('button:not([hidden])')?.click();
+    } else if (e.key==='Escape' && search.value) {
+        e.preventDefault();
+        search.value='';
+        filter();
+    }
+};
+activate(devices);
+root.addEventListener('close',()=>{
+    search.value='';
+    filter();
+    activate(devices);
+    rail.scrollTop=0;
+});
+root.addEventListener('invalid',event=>{
+    const group=event.target.closest('.settings-section');
+    if (links.has(group)) {
+        search.value='';
+        filter();
+        activate(group);
+    }
+},true);

@@ -711,7 +711,26 @@ $('letterBoard').onclick = (e) => {
     render();
 };
 let deviceRequest = 0;
+let deviceValues = null;
+const deviceFields = ['mic','mic1','mic2','mic3','output'];
+const readDevices = () => deviceFields.map(id => $(id).value);
+const hostAudio = ['localhost','127.0.0.1','[::1]'].includes(location.hostname) &&
+    Boolean(navigator.mediaDevices?.enumerateDevices);
+if (!hostAudio) {
+    for (const id of [...deviceFields,'micAccess','micTestStart','micLatencyTestStart','leakTestStart']) {
+        $(id).disabled = true;
+        $(id).title = uiText('room.localAudio');
+    }
+    for (const id of ['mic','micTestStart','leakTestStart']) {
+        const message = document.createElement('p');
+        message.textContent = uiText('room.localAudio');
+        $(id).closest('.settings-section').prepend(message);
+    }
+}
+
 async function devices(keepSelection = false) {
+    if (!hostAudio) return;
+    if (!keepSelection) deviceValues = null;
     const request = ++deviceRequest;
     const list = await navigator.mediaDevices.enumerateDevices();
     if (request !== deviceRequest || !$('settingsDialog').open) return;
@@ -758,6 +777,7 @@ async function devices(keepSelection = false) {
     if (output && ![...$('output').options].some((o) => o.value === output))
         $('output').add(new Option(uiText('app.49375570c1a7'), output));
     $('output').value = output;
+    deviceValues ??= readDevices();
     $('leakMicIndex').dispatchEvent(new Event('devicesloaded'));
 }
 $('settings').onclick = () => {
@@ -850,9 +870,10 @@ $('saveSettings').onclick = async () => {
     }
     const color = $('lyricColorCode').value.trim();
     if (!CSS.supports('color', color)) return toast(uiText('app.fdc916ae0cdb'));
-    const mics = ['mic', 'mic1', 'mic2', 'mic3'].map((id) => $(id).value),
+    const currentDevices = readDevices();
+    const mics = currentDevices.slice(0,4),
         enabled = mics.filter((id) => id !== 'off');
-    if (new Set(enabled).size !== enabled.length) return toast(uiText('app.69d2c325e7df'));
+    if (deviceValues && new Set(enabled).size !== enabled.length) return toast(uiText('app.69d2c325e7df'));
     const settings = {
         scoringPolicy: policy,
         language: $('displayLanguage').value,
@@ -869,8 +890,8 @@ $('saveSettings').onclick = async () => {
         micLatency: [0, 1, 2, 3].map((i) =>
             Math.max(-500, Math.min(2000, Number($('micLatency' + i).value) || 0)),
         ),
-        mics,
-        output: $('output').value,
+        ...(deviceValues && mics.some((value,i) => value !== deviceValues[i]) ? {mics} : {}),
+        ...(deviceValues && currentDevices[4] !== deviceValues[4] ? {output:currentDevices[4]} : {}),
         scoring: $('scoring').checked,
         lyricColor: color,
         lyricFont:
@@ -1233,8 +1254,15 @@ $('touchSettings').onclick = () => $('settings').click();
 if (touch) {
     const params = new URLSearchParams(location.search);
     const tool = params.get('tool');
+    if (params.get('touch') === 'studio') {
+        $('settingsDialog').addEventListener('close', () => location.replace('/?touch=1'), {once:true});
+        $('settings').click();
+    }
     if (params.get('touch') === 'classic') {
         if (tool) document.querySelector('#roomBar [data-view="home"]').addEventListener('click', () => location.assign('/?touch=1'));
+        if (tool === 'edit' || tool === 'add') {
+            $('addDialog').addEventListener('close',()=>location.replace('/?touch=1'),{once:true});
+        }
         const ids = { add: 'add', users: 'usersButton', settings: 'touchSettings', scoring: 'scoringToggle' };
         if (Object.hasOwn(ids, tool)) $(ids[tool]).click();
         if (tool === 'remote' || tool === 'history') setView(tool);

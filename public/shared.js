@@ -74,12 +74,15 @@ const client = crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Da
 const events = new EventSource('/api/events?client=' + client);
 export const channel = {
     onmessage: null,
-    postMessage(data) {
-        api('/api/events', {
+    send(data) {
+        return api('/api/events', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ client, data }),
-        }).catch((e) => console.warn(e.message));
+        });
+    },
+    postMessage(data) {
+        channel.send(data).catch((e) => console.warn(e.message));
     },
 };
 events.onmessage = (e) => {

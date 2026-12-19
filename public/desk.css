@@ -136,3 +136,76 @@ dialog label {display:block;margin-top:16px}
     .home {min-height:410px}
     main {padding-block:6px;gap:6px}
 }
+
+/* Profiles and scoring use the same list, selection and focus semantics as search. */
+.people-grid {
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));
+    gap:16px;overflow:auto;padding:2px;
+}
+.user-tile {flex-direction:column;gap:14px;min-height:174px;background:var(--surface)}
+.portrait,.user-tile span {
+    width:88px;height:88px;object-fit:cover;border-radius:50%;background:var(--key);
+    display:grid;place-items:center;font-size:2.25rem;
+}
+.user-tile b {max-width:100%;overflow-wrap:anywhere}
+.person-page,.score-page {
+    display:grid;grid-template-columns:clamp(236px,27%,360px) minmax(0,1fr);
+    gap:var(--pad);min-height:0;flex:1;
+}
+.identity,.modes,.explain {
+    display:flex;flex-direction:column;gap:16px;overflow:auto;min-height:0;
+    padding:clamp(12px,2.2vw,32px);background:var(--surface);border-radius:10px;
+}
+.identity {align-items:center;text-align:center}
+.identity h1 {max-width:100%;font-size:1.55rem}
+.identity .portrait {width:110px;height:110px}
+.identity button {width:100%}
+.identity button:last-child,.modes .danger,.explain>.primary {margin-top:auto}
+.explain p {line-height:1.85;max-width:46em}
+.explain h2 {font-size:1.7rem}
+.explain p strong {color:var(--pink)}
+.explain .primary {min-height:62px}
+.explain .primary[aria-disabled=true] {background:var(--key);color:var(--muted);cursor:default}
+.songLinks {display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#confirm .portrait {width:40px;height:40px}
+#confirm .check-line {display:flex;gap:12px;align-items:center;cursor:pointer;min-height:44px}
+#confirm input[type=checkbox] {appearance:auto;min-height:0;width:22px;height:22px;accent-color:var(--accent)}
+#personForm .primary {width:100%;margin-top:12px}
+#personError {color:#ffa5b0}
+#confirm input[type=file] {font-size:.94rem;padding-inline:6px}
+@media(max-width:780px) {
+    .people-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .person-page,.score-page {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:10px}
+    .identity {display:grid;grid-template-columns:64px 1fr 1fr;gap:6px;text-align:left}
+    .identity .portrait {width:56px;height:56px;grid-column:1;grid-row:1/3}
+    .identity h1 {font-size:1rem;grid-column:2/-1;grid-row:1}
+    .identity p {font-size:.85rem}
+    .identity button {grid-row:4;grid-column:1/3}
+    .identity button:last-child {grid-column:3}
+    .modes {flex-direction:row;gap:6px;padding:6px}
+    .modes button {flex:1;padding:4px;margin:0}
+    .person-page .browse {min-height:0}
+    .person-page .tabs button {padding:4px}
+    .explain {gap:10px}
+}
+@media(max-height:530px) {
+    .person-page,.score-page {min-height:410px}
+}
+
+#confirm:has(.singers) {width:min(640px,95vw)}
+#confirm .singers {margin:18px 0 8px;padding:0;border:none}
+.singers>div {display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;max-height:34vh;overflow:auto}
+#confirm .singers label {
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+    background:var(--key);padding:12px;border-radius:8px;margin:6px 0;
+    text-align:center;cursor:pointer;overflow-wrap:anywhere;position:relative;
+}
+#confirm .singers b {max-width:100%}
+#confirm .singers input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+#confirm .singers label:has(:checked) {background:var(--accent)}
+#confirm .singers label:has(:focus-visible) {outline:2px solid white;outline-offset:-3px}
+
+#clip,#position {width:100%;margin:6px 0 0}
+#position {min-height:32px;padding:0;accent-color:var(--pink)}
+#offsets {margin-bottom:16px}
+.lyrics {line-height:2.4}
