@@ -76,7 +76,8 @@ try {
     $browserLauncher = Join-Path $appRoot 'update-windows.mjs'
     $browserOutput = & $node $browserLauncher --open-browser $port 2>&1
     if ($LASTEXITCODE -ne 0) {
-        throw ($browserOutput | Out-String).Trim()
+        throw (($browserOutput | Out-String).Trim() + [Environment]::NewLine +
+            'ブラウザーを設定するには app\browser-settings.vbs を開いてください。')
     }
     Wait-Process -Id $serverProcess.Id
 } catch {

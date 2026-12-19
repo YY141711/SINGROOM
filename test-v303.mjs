@@ -10,7 +10,9 @@ import { rubyHTML } from './public/model.js';
 import { renderRolling } from './public/rolling-lyrics.js';
 import { splitKaraoke, joinKaraoke, validateOkm } from './public/karaoke-data.js';
 import { watchUpdateCompletion } from './update-service.mjs';
-import { notifyUpdateComplete, reopenApplication } from './update-windows.mjs';
+import {
+    notifyUpdateComplete, readBrowserPreference, reopenApplication, saveBrowserPreference,
+} from './update-windows.mjs';
 import { guideForSave, mediaName } from './public/editor-media.js';
 import fs from 'node:fs';
 import vm from './test-vm.mjs';
@@ -272,6 +274,24 @@ test('Window reopening uses a dedicated portable profile and returns to the chos
 
         fs.writeFileSync(file, JSON.stringify({ mode: 'firefox', executable: 'floorp.exe' }));
         await assert.rejects(reopenApplication(app, { port: 19888 }, options), /絶対パス/);
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+});
+test('Browser preferences can reset an invalid file and retain the previous value after invalid input', () => {
+    const temp = fs.mkdtempSync(path.join(tmpdir(), 'singroom-browser-settings-'));
+    const app = path.join(temp, 'app');
+    try {
+        const file = path.join(temp, 'UserData/data/browser.json');
+        assert.equal(readBrowserPreference(app), null);
+        saveBrowserPreference(app, { mode: 'default' });
+        assert.deepEqual(readBrowserPreference(app), { mode: 'default' });
+        assert.throws(() => saveBrowserPreference(app, { mode: 'chromium', executable: 'chrome.exe' }));
+        assert.deepEqual(readBrowserPreference(app), { mode: 'default' });
+        fs.writeFileSync(file, 'invalid JSON');
+        assert.throws(() => readBrowserPreference(app));
+        saveBrowserPreference(app, { mode: 'auto' });
+        assert.equal(readBrowserPreference(app), null);
     } finally {
         fs.rmSync(temp, { recursive: true, force: true });
     }

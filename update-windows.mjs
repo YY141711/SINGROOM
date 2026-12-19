@@ -5,8 +5,22 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
-import { userRootFor } from './data-store.mjs';
-function browserPreference(file) {
+import { atomicJSON, userRootFor } from './data-store.mjs';
+
+const browserFile = root => path.join(userRootFor(root), 'data', 'browser.json');
+
+function validatePreference(preference) {
+    if (preference?.mode === 'default') return { mode: 'default' };
+    if (!['chromium', 'firefox'].includes(preference?.mode) ||
+        typeof preference.executable !== 'string' ||
+        !/^[a-z]:[\\/][^\u0000-\u001f:*?"<>|]+\.exe$/i.test(preference.executable)) {
+        throw Error('ブラウザーの種類と、.exe の絶対パスを確認してください。');
+    }
+    return { mode: preference.mode, executable: preference.executable };
+}
+
+export function readBrowserPreference(root) {
+    const file = browserFile(root);
     let contents;
     try {
         contents = fs.readFileSync(file, 'utf8');
@@ -20,13 +34,19 @@ function browserPreference(file) {
     } catch {
         throw Error('browser.json のJSON形式を確認してください。');
     }
-    if (preference?.mode === 'default') return preference;
-    if (!['chromium', 'firefox'].includes(preference?.mode) ||
-        typeof preference.executable !== 'string' ||
-        !/^[a-z]:[\\/][^\u0000-\u001f:*?"<>|]+\.exe$/i.test(preference.executable)) {
-        throw Error('browser.json に chromium または firefox と、ブラウザーの .exe の絶対パスを指定してください。');
+    return validatePreference(preference);
+}
+
+export function saveBrowserPreference(root, preference) {
+    const file = browserFile(root);
+    if (preference?.mode === 'auto') {
+        fs.rmSync(file, { force: true });
+        return;
     }
-    return preference;
+    const validated = validatePreference(preference);
+    if (validated.executable && !fs.statSync(validated.executable, { throwIfNoEntry: false })?.isFile())
+        throw Error('指定したブラウザーの .exe が見つかりません。');
+    atomicJSON(file, validated);
 }
 
 async function openWindowsDefault(url) {
@@ -66,7 +86,7 @@ export async function reopenApplication(
     if (platform !== 'win32') throw Error('ウィンドウの自動起動はWindowsで利用できます');
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('起動ポートが無効です');
     const data = path.join(userRootFor(root), 'data');
-    const preference = browserPreference(path.join(data, 'browser.json'));
+    const preference = readBrowserPreference(root);
     const url = 'http://localhost:' + port + (touchWindow ? '/?touch=1' : '/');
 
     if (preference?.mode === 'default') return openDefault(url);
@@ -89,12 +109,19 @@ export async function reopenApplication(
     child.unref();
 }
 
-if (process.argv[2] === '--open-browser' && process.argv[1] &&
+const launcherCommand = process.argv[2];
+const launcherCommands = ['--open-browser', '--read-browser-preference', '--save-browser-preference'];
+if (launcherCommands.includes(launcherCommand) && process.argv[1] &&
     path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    const root = path.dirname(fileURLToPath(import.meta.url));
     try {
-        await reopenApplication(path.dirname(fileURLToPath(import.meta.url)), {
-            port: Number(process.argv[3]),
-        });
+        if (launcherCommand === '--open-browser') {
+            await reopenApplication(root, { port: Number(process.argv[3]) });
+        } else if (launcherCommand === '--read-browser-preference') {
+            console.log(JSON.stringify(readBrowserPreference(root)));
+        } else {
+            saveBrowserPreference(root, { mode: process.argv[3], executable: process.argv[4] });
+        }
     } catch (error) {
         console.error(error.message);
         process.exitCode = 1;

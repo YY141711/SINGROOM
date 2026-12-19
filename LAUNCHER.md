@@ -4,7 +4,11 @@
 
 `start.cmd` は、ブラウザーの指定がなければEdge、Chromeの順で探し、見つからないときはWindowsの既定ブラウザーで開きます。
 
-SINGROOMだけ別のブラウザーで開くには、インストールフォルダの `UserData/data/browser.json` をUTF-8で作成してください。次はCentBrowserの例です。実際のインストール先に合わせて編集し、SINGROOMを起動し直します。
+起動したPCで「スタジオ設定 → 表示ブラウザー → ブラウザーを選ぶ」を開きます。Windowsに登録済みのブラウザー、自動、Windowsの既定から選べます。一覧にないポータブル版は「別の実行ファイルを選ぶ」から指定します。保存後、次の起動から反映されます。
+
+SINGROOMを開けない場合は、配布フォルダの `app/browser-settings.vbs` をダブルクリックすると同じ設定画面を開けます。
+
+設定は `UserData/data/browser.json` に保存されます。ファイルから直接指定する場合はUTF-8を使用してください。次はCentBrowserの指定例です。
 
 ```json
 {

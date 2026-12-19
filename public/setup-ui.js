@@ -142,6 +142,26 @@ async function refreshInstalled() {
         measured.textContent = error.message;
     }
 }
+const browserButton = $('browserSettingsOpen');
+const browserStatus = $('browserSettingsStatus');
+function showBrowserStatus(message) {
+    browserStatus.textContent = message;
+    browserStatus.hidden = !message;
+}
+browserButton.disabled = !local;
+if (!local) showBrowserStatus(uiText('browserSettings.local'));
+browserButton.onclick = async () => {
+    browserButton.disabled = true;
+    showBrowserStatus(uiText('browserSettings.waiting'));
+    try {
+        const { saved } = await api('/api/system/browser-settings', { method: 'POST' });
+        showBrowserStatus(saved ? uiText('browserSettings.saved') : '');
+    } catch (error) {
+        showBrowserStatus(error.message);
+    } finally {
+        browserButton.disabled = false;
+    }
+};
 $('reopenWindows').onclick = async () => {
     if (await confirmMenu(uiText('setup-ui.a873f05f62b6'))) location.reload();
 };

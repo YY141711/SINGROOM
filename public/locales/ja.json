@@ -1449,5 +1449,13 @@
     "release.3151.ui": "選曲・リモコン・字幕編集",
     "release.3151.uiText": "曲ごとの採点可否、予約した歌唱者、一時停止の状態を表示します。歌詞の改行、低いウィンドウでの編集、初回と設定の導線を改善しました。",
     "release.3160.browser": "表示に使うブラウザーを選べます",
-    "release.3160.browserText": "WindowsでChromium系・Firefox系ブラウザーを指定できます。EdgeとChromeが見つからない場合はWindowsの既定ブラウザーを使います。"
+    "release.3160.browserText": "WindowsでChromium系・Firefox系ブラウザーを指定できます。EdgeとChromeが見つからない場合はWindowsの既定ブラウザーを使います。",
+    "browserSettings.title": "表示ブラウザー",
+    "browserSettings.help": "SINGROOMを開くブラウザーを変更します。次回の起動から反映されます。",
+    "browserSettings.open": "ブラウザーを選ぶ",
+    "browserSettings.local": "この設定はSINGROOMを起動したWindows PCで変更できます。",
+    "browserSettings.waiting": "Windowsの設定ウィンドウでブラウザーを選んでください。",
+    "browserSettings.saved": "保存しました。次回の起動から反映されます。",
+    "release.3170.browser": "表示ブラウザーを設定画面から選択",
+    "release.3170.browserText": "スタジオ設定の「表示ブラウザー」から、インストール済みのブラウザーやポータブル版を選べます。"
 }

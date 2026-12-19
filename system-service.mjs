@@ -4,6 +4,7 @@ import { setupStorage } from './setup-storage.mjs';
 import { setupReadiness } from './setup-readiness.mjs';
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { once } from 'node:events';
 const run = promisify(execFile);
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,6 +30,7 @@ const REMOVABLE = {
     aiScoring: ['pesto-pitch'],
 };
 const jobs = new Map();
+let browserSettingsOpen = false;
 export const systemBusy = () => [...jobs.values()].some((j) => j.state === 'running');
 const send = (res, status, data) => {
     res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -38,6 +40,37 @@ export async function systemRoute(req, res, u, root, launch = spawn) {
     if (!u.pathname.startsWith('/api/system/')) return false;
     if (!localRequest(req)) {
         send(res, 403, { error: 'この操作はSINGROOMを起動したPCからのみ実行できます' });
+        return true;
+    }
+    if (u.pathname === '/api/system/browser-settings' && req.method === 'POST') {
+        if (process.platform !== 'win32') {
+            send(res, 501, { error: 'ブラウザー選択画面はWindowsで開けます。' });
+            return true;
+        }
+        if (browserSettingsOpen) {
+            send(res, 409, { error: 'ブラウザーの設定画面はすでに開いています。' });
+            return true;
+        }
+        browserSettingsOpen = true;
+        try {
+            // The request only opens a fixed local dialog. The dialog handles file selection and saves.
+            const child = launch('powershell.exe', [
+                '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass',
+                '-File', path.join(root, 'browser-settings.ps1'),
+            ], {
+                cwd: root,
+                env: { ...process.env, SINGROOM_BROWSER_NODE: process.execPath },
+                windowsHide: true,
+                stdio: 'ignore',
+            });
+            const [code] = await once(child, 'close');
+            if (code !== 0 && code !== 2) throw Error('Browser preferences did not close normally');
+            send(res, 200, { saved: code === 0 });
+        } catch {
+            send(res, 503, { error: 'ブラウザーの設定画面を開けませんでした。' });
+        } finally {
+            browserSettingsOpen = false;
+        }
         return true;
     }
     if (u.pathname === '/api/system/fonts' && req.method === 'GET') {

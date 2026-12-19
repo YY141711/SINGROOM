@@ -838,5 +838,13 @@
     "release.3151.ui": "Song selection, remote and captions",
     "release.3151.uiText": "Check scoring availability, who reserved a song, and whether playback is paused. This update improves caption line breaks, compact editing, and setup navigation.",
     "release.3160.browser": "Choose a browser for SINGROOM",
-    "release.3160.browserText": "Select a Chromium- or Firefox-based browser on Windows. If Edge and Chrome are unavailable, SINGROOM opens in the Windows default browser."
+    "release.3160.browserText": "Select a Chromium- or Firefox-based browser on Windows. If Edge and Chrome are unavailable, SINGROOM opens in the Windows default browser.",
+    "browserSettings.title": "Display browser",
+    "browserSettings.help": "Choose which browser opens SINGROOM. Changes take effect on the next launch.",
+    "browserSettings.open": "Choose browser",
+    "browserSettings.local": "Change this setting on the Windows PC running SINGROOM.",
+    "browserSettings.waiting": "Choose a browser in the Windows settings dialog.",
+    "browserSettings.saved": "Saved. Your choice takes effect on the next launch.",
+    "release.3170.browser": "Choose the display browser in Studio settings",
+    "release.3170.browserText": "Use Display browser in Studio settings to select an installed or portable browser."
 }
