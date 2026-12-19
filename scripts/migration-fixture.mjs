@@ -44,7 +44,12 @@ function check(library, edited = false) {
     assert.equal(library.settings.resultBgm, '/media/ending.wav');
 }
 function env(port) {
-    const result = { ...process.env, SINGROOM_PORT: String(port), SINGROOM_AUTO_EXIT: '0' };
+    const result = {
+        ...process.env,
+        SINGROOM_PORT: String(port),
+        SINGROOM_AUTO_EXIT: '0',
+        SINGROOM_LOCAL_ONLY: '1',
+    };
     delete result.SINGROOM_USER_DATA;
     delete result.SINGROOM_DATA_FILE;
     return result;
@@ -52,7 +57,7 @@ function env(port) {
 function launch(app, port, data) {
     const environment = env(port);
     if (data) environment.SINGROOM_USER_DATA = data;
-    return spawn(join(app, 'runtime', 'node.exe'), ['server.mjs'], {
+    return spawn(process.execPath, ['server.mjs'], {
         cwd: app,
         env: environment,
         windowsHide: true,

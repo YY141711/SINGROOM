@@ -47,6 +47,7 @@ function testWave(duration) {
         wave.writeInt16LE(Math.round(1500 * Math.sin((2 * Math.PI * 220 * i) / rate)), 44 + 2 * i);
     return wave;
 }
+const lan = process.argv.includes('--lan');
 const migrationMode = process.argv.find((a) => a.startsWith('--migration='));
 const replay = Boolean(migrationMode) || process.argv.includes('--editor-replay');
 let migration;
@@ -72,6 +73,7 @@ const node = migration
               SINGROOM_USER_DATA: join(temp, 'UserData'),
               SINGROOM_PORT: `${port}`,
               SINGROOM_AUTO_EXIT: '0',
+              SINGROOM_LOCAL_ONLY: lan ? '0' : '1',
           },
       });
 const stopped = once(node, 'exit');
@@ -1025,7 +1027,6 @@ stage: try {
             });
         assert.equal((await post('/api/change', { action: 'song', song })).status, 200);
     }
-    const lan = process.argv.includes('--lan');
     browser = await chromium.launch({
         channel: 'msedge',
         headless: true,

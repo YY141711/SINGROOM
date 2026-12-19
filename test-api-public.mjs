@@ -53,6 +53,7 @@ test('Fresh server accepts local data, blocks acquisition, persists split data a
                 SINGROOM_USER_DATA: temp,
                 SINGROOM_PORT: String(port),
                 SINGROOM_AUTO_EXIT: '0',
+                SINGROOM_LOCAL_ONLY: '1',
             },
         });
         let log = '';
@@ -85,6 +86,7 @@ test('Fresh server accepts local data, blocks acquisition, persists split data a
     };
     try {
         await launch();
+        assert.deepEqual(await call('/api/room'), { status: 200, data: { links: [] } });
         const page = await fetch(base);
         assert.equal(page.status, 200);
         assert.ok(page.headers.get('content-security-policy').includes("frame-src 'none'"));

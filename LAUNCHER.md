@@ -1,5 +1,22 @@
 # Windowsでの起動経路
 
+## 表示に使うブラウザー
+
+`start.cmd` は、ブラウザーの指定がなければEdge、Chromeの順で探し、見つからないときはWindowsの既定ブラウザーで開きます。
+
+SINGROOMだけ別のブラウザーで開くには、インストールフォルダの `UserData/data/browser.json` をUTF-8で作成してください。次はCentBrowserの例です。実際のインストール先に合わせて編集し、SINGROOMを起動し直します。
+
+```json
+{
+    "mode": "chromium",
+    "executable": "C:/Program Files/CentBrowser/Application/chrome.exe"
+}
+```
+
+- FloorpやFirefoxは `"mode": "firefox"` を指定します。Floorpの実行ファイルの例は `C:/Program Files/Ablaze Floorp/floorp.exe` です。ブラウザーの新しい通常ウィンドウで開きます。[Firefoxの起動オプション](https://source.firefox.dev/docs/browser/CommandLineParameters.html)
+- `{"mode":"default"}` を設定すると、登録済みのWindowsの既定ブラウザーを使います。指定先の実行ファイルが削除された場合も既定ブラウザーを使います。自動選択に戻すには `browser.json` を削除します。
+- Firefox系ではブラウザーが対応する機能に応じて音声出力を選べます。Web Audioで個別の出力先を選べない場合は、Windowsの既定出力を使います。[Web Audioの出力先切り替え](https://developer.mozilla.org/ja/docs/Web/API/AudioContext/setSinkId)
+
 ## 更新中に終了した場合
 
 更新が動いている間は完了を待ってください。PCの再起動などで更新が中断された場合は、同じフォルダの `start.cmd` を開きます。復旧対応版の起動処理は、置換中の記録が残っていれば更新前のプログラムに戻してから起動します。起動後に曲・履歴を確認し、必要なら設定画面から更新をやり直してください。
@@ -10,7 +27,10 @@
 
 ## 開発者向け
 
-`start.cmd → launch.vbs → launch.ps1 → Nodeサーバー → Edge/Chromeのアプリウィンドウ`
+- `npm start` と通常の自動試験は `127.0.0.1` を使う。試験で展開したコピーを `start.cmd` から開くときは、起動元の環境に `SINGROOM_LOCAL_ONLY=1` を指定する。
+- スマートフォンとの接続を確認する場合は、固定の開発フォルダで `node scripts/benchmark-stage.mjs --lan` を使う。Windowsの受信規則は実行ファイルのパスに対応するため、LAN試験のたびに別フォルダのNode.jsを起動すると、確認が繰り返される場合がある。[Windows ファイアウォールのアプリ規則](https://learn.microsoft.com/ja-jp/windows/security/operating-system-security/network-security/windows-firewall/rules#applications-rules)
+
+`start.cmd → launch.vbs → launch.ps1 → Nodeサーバー → 指定されたブラウザー`
 
 - start.cmdは利用者向けの入口です。配布ZIPではapp/launch.vbsを呼びます。
 - launch.vbsのWScript.Shell.Runの第2引数0が、PowerShellのコンソールを非表示にします。

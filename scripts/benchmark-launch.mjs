@@ -36,7 +36,7 @@ await once(stub, 'listening');
 const { port } = stub.address();
 await new Promise(resolve => stub.close(resolve));
 const base = 'http://127.0.0.1:' + port;
-const env = { ...process.env, SINGROOM_PORT: String(port) };
+const env = { ...process.env, SINGROOM_PORT: String(port), SINGROOM_LOCAL_ONLY: '1' };
 delete env.SINGROOM_USER_DATA;
 delete env.SINGROOM_DATA_FILE;
 async function waitFor(check, description, timeout = 45000) {
@@ -52,14 +52,18 @@ function browserFor(folder, stop = false) {
     const profile = join(folder, 'UserData/data/browser-profile');
     const script = `
         $profile = $env:SINGROOM_CHECK_PROFILE
+        $profileArgument = '(?:^|\\s)"?--user-data-dir="?' + [regex]::Escape($profile) + '"?(?:\\s|$)'
         $browser = Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe' OR Name = 'chrome.exe'" |
-            Where-Object { $_.CommandLine -and $_.CommandLine.Contains($profile) -and
+            Where-Object { $_.CommandLine -and $_.CommandLine -match $profileArgument -and
                 $_.CommandLine -notmatch '--type=' }
         foreach ($entry in $browser) {
             $window = Get-Process -Id $entry.ProcessId -ErrorAction SilentlyContinue
             if ($window -and $env:SINGROOM_CHECK_STOP -eq 'yes') {
                 if ($window.MainWindowHandle) { [void]$window.CloseMainWindow() }
-                else { Stop-Process -Id $window.Id }
+                if (!$window.WaitForExit(1800)) {
+                    Stop-Process -InputObject $window -ErrorAction Stop
+                    if (!$window.WaitForExit(3000)) { throw "Test browser did not stop" }
+                }
             } elseif ($window -and $window.MainWindowHandle) {
                 Write-Output ($window.MainWindowTitle)
             }
@@ -106,9 +110,12 @@ async function launch(folder, legacy = false) {
         assert.ok(r.ok);
         return r.json();
     } finally {
-        browserFor(folder, true);
-        for (const pid of nodeIn(folder)) {
-            try { process.kill(pid); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+        try {
+            browserFor(folder, true);
+        } finally {
+            for (const pid of nodeIn(folder)) {
+                try { process.kill(pid); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+            }
         }
         await waitFor(async () => !(await fetch(base + '/api/version', {
             signal: AbortSignal.timeout(500),

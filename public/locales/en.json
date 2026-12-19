@@ -836,5 +836,7 @@
     "release.3151.title": "Reservations and saving",
     "release.3151.description": "Reservations are confirmed by the main display. Saving settings or history reuses unchanged song files.",
     "release.3151.ui": "Song selection, remote and captions",
-    "release.3151.uiText": "Check scoring availability, who reserved a song, and whether playback is paused. This update improves caption line breaks, compact editing, and setup navigation."
+    "release.3151.uiText": "Check scoring availability, who reserved a song, and whether playback is paused. This update improves caption line breaks, compact editing, and setup navigation.",
+    "release.3160.browser": "Choose a browser for SINGROOM",
+    "release.3160.browserText": "Select a Chromium- or Firefox-based browser on Windows. If Edge and Chrome are unavailable, SINGROOM opens in the Windows default browser."
 }

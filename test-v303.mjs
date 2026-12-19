@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { tmpdir } from 'node:os';
 import { EventEmitter } from 'node:events';
 import { splitCue, TimelineHistory } from './public/timeline-edit-model.js';
 import { captionCharacters, captionReading, captionWithRuby } from './public/caption-edit.js';
@@ -243,14 +244,37 @@ test('Window reopening uses a dedicated portable profile and returns to the chos
     assert.ok(calls[0][1].includes('--app=http://localhost:19888/?touch=1'));
     assert.ok(calls[0][1][0].includes('UserData'));
     assert.equal(calls[0][2].detached, true);
-    await assert.rejects(
-        reopenApplication(
-            'app',
-            { port: 19888 },
-            { platform: 'win32', exists: () => false, candidates: [] },
-        ),
-        /start.cmd/,
-    );
+    const temp = fs.mkdtempSync(path.join(tmpdir(), 'singroom-browser-'));
+    try {
+        const app = path.join(temp, 'app');
+        const file = path.join(temp, 'UserData/data/browser.json');
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        const defaults = [];
+        const options = {
+            start, platform: 'win32', exists: () => true, candidates: [],
+            openDefault: async url => defaults.push(url),
+        };
+        await reopenApplication(app, { port: 19888 }, options);
+        assert.deepEqual(defaults, ['http://localhost:19888/']);
+
+        fs.writeFileSync(file, JSON.stringify({ mode: 'chromium',
+            executable: 'C:/Program Files/CentBrowser/Application/chrome.exe' }));
+        await reopenApplication(app, { port: 19888 }, options);
+        assert.match(calls.at(-1)[0], /CentBrowser/);
+        assert.match(calls.at(-1)[1][0], /browser-profile-[0-9a-f]{16}$/);
+
+        fs.writeFileSync(file, JSON.stringify({ mode: 'firefox',
+            executable: 'C:/Program Files/Ablaze Floorp/floorp.exe' }));
+        await reopenApplication(app, { port: 19888, touchWindow: true }, options);
+        assert.deepEqual(calls.at(-1)[1], ['--new-window', 'http://localhost:19888/?touch=1']);
+        await reopenApplication(app, { port: 19888 }, { ...options, exists: () => false });
+        assert.equal(defaults.length, 2);
+
+        fs.writeFileSync(file, JSON.stringify({ mode: 'firefox', executable: 'floorp.exe' }));
+        await assert.rejects(reopenApplication(app, { port: 19888 }, options), /絶対パス/);
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
 });
 test('Source/video changes preserve saved or newly generated guide; only explicit removal clears it', () => {
     const original = {

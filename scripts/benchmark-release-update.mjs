@@ -52,7 +52,13 @@ await once(stub, 'listening');
 const { port } = stub.address();
 await new Promise(resolve => stub.close(resolve));
 const base = 'http://127.0.0.1:' + port;
-const env = { ...process.env, SINGROOM_PORT: String(port), SINGROOM_AUTO_EXIT: '0', SINGROOM_UPDATE_QUIET: '1' };
+const env = {
+    ...process.env,
+    SINGROOM_PORT: String(port),
+    SINGROOM_AUTO_EXIT: '0',
+    SINGROOM_LOCAL_ONLY: '1',
+    SINGROOM_UPDATE_QUIET: '1',
+};
 delete env.SINGROOM_USER_DATA;
 delete env.SINGROOM_DATA_FILE;
 async function read(pathname) {
@@ -76,7 +82,10 @@ function stopFixtureProcesses() {
     }
 }
 
-const server = spawn(node, ['server.mjs'], { cwd: app, env, windowsHide: true, stdio: 'ignore' });
+// Old packages may ignore local-only mode. Reuse the development executable for that server.
+const server = spawn(process.execPath, ['server.mjs'], {
+    cwd: app, env, windowsHide: true, stdio: 'ignore',
+});
 let browser, newPid;
 try {
     for (let attempt = 0; ; attempt++) {

@@ -35,36 +35,17 @@ if (Test-Path -LiteralPath (Join-Path $updateDir 'pending.json')) {
         if (Test-Path -LiteralPath $helper) { Remove-Item -LiteralPath $helper -ErrorAction SilentlyContinue }
         if ($lock) { $lock.Dispose() }
     }
+    if (-not (Test-Path -LiteralPath (Join-Path $updateDir 'pending.json'))) {
+        # Relaunch with the files that recovery just restored.
+        & (Join-Path $appRoot 'launch.ps1')
+        exit $LASTEXITCODE
+    }
 }
 $listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
 if ($listeners.Port -contains $port) {
     Show-LaunchError "Port $port is already in use. Close the other SINGROOM or change the port, then start again."
     exit 1
 }
-$browserCandidates = @(
-    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
-    "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
-    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
-)
-$browserExe = $browserCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-if (-not $browserExe) {
-    Show-LaunchError 'Microsoft Edge or Google Chrome is required.'
-    exit 1
-}
-
-$install = Split-Path -Parent $appRoot
-$userRoot = if ($env:SINGROOM_USER_DATA) {
-    if ([IO.Path]::IsPathRooted($env:SINGROOM_USER_DATA)) {
-        [IO.Path]::GetFullPath($env:SINGROOM_USER_DATA)
-    } else {
-        [IO.Path]::GetFullPath((Join-Path $appRoot $env:SINGROOM_USER_DATA))
-    }
-} elseif ((Split-Path -Leaf $appRoot) -ieq 'app') {
-    Join-Path $install 'UserData'
-} else {
-    Join-Path $install ((Split-Path -Leaf $appRoot) + '-UserData')
-}
-$profile = Join-Path $userRoot 'data\browser-profile'
 $versionUrl = "http://127.0.0.1:${port}/api/version"
 $serverProcess = $null
 try {
@@ -91,8 +72,12 @@ try {
     if (-not $ready -or $serverProcess.HasExited) {
         throw 'The server could not start. Check the port and the UserData folder permissions.'
     }
-    $browserArgs = '--user-data-dir="' + $profile + '" --no-first-run --app=http://localhost:' + $port
-    Start-Process -FilePath $browserExe -ArgumentList $browserArgs
+    $node = Join-Path $appRoot 'runtime\node.exe'
+    $browserLauncher = Join-Path $appRoot 'update-windows.mjs'
+    $browserOutput = & $node $browserLauncher --open-browser $port 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        throw ($browserOutput | Out-String).Trim()
+    }
     Wait-Process -Id $serverProcess.Id
 } catch {
     Show-LaunchError $_.Exception.Message

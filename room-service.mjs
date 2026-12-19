@@ -29,7 +29,7 @@ export function addresses() {
         .filter((x) => x.family === 'IPv4' && !x.internal)
         .map((x) => x.address);
 }
-export function roomService(root, port) {
+export function roomService(root, port, { lan = true } = {}) {
     const file = path.join(root, 'data/room-token.txt');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     if (!fs.existsSync(file)) fs.writeFileSync(file, randomBytes(24).toString('hex'));
@@ -117,7 +117,7 @@ export function roomService(root, port) {
             if (u.pathname === '/api/room' && req.method === 'GET') {
                 if (!localRequest(req)) throw Error('QRの表示は起動したPCで操作してください');
                 const links = await Promise.all(
-                    addresses()
+                    (lan ? addresses() : [])
                         .sort((a, b) => Number(!privateAddress(a)) - Number(!privateAddress(b)))
                         .map(async (ip) => {
                             const url = 'http://' + ip + ':' + port + '/?touch=1#pair=' + token;

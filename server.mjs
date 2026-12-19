@@ -26,6 +26,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { reading, ruby, rubies } from './readings.mjs';
+if (process.argv.includes('--local')) process.env.SINGROOM_LOCAL_ONLY = '1';
+const localOnly = process.env.SINGROOM_LOCAL_ONLY === '1';
 const root = path.dirname(fileURLToPath(import.meta.url)),
     userRoot = prepareUserData(root),
     db = process.env.SINGROOM_DATA_FILE || path.join(userRoot, 'data/library.json'),
@@ -127,7 +129,7 @@ function send(res, status, obj) {
         writeLibrary(db, lib);
     }
 }
-const room = roomService(userRoot, port);
+const room = roomService(userRoot, port, { lan: !localOnly });
 let lastHeartbeat = Date.now();
 const appVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 if (process.env.SINGROOM_AUTO_EXIT === '1') {
@@ -160,7 +162,7 @@ const server = http.createServer(async (req, res) => {
         const hosts = new Set([
             'localhost:' + port,
             '127.0.0.1:' + port,
-            ...addresses().map((ip) => ip + ':' + port),
+            ...(localOnly ? [] : addresses().map((ip) => ip + ':' + port)),
         ]);
         if (!hosts.has(req.headers.host)) return send(res, 403, { error: 'Invalid host' });
         if (req.method !== 'GET' && req.headers.origin !== 'http://' + req.headers.host)
@@ -628,7 +630,7 @@ const server = http.createServer(async (req, res) => {
         else res.end();
     }
 });
-server.listen(port, '0.0.0.0', () => {
+server.listen(port, localOnly ? '127.0.0.1' : '0.0.0.0', () => {
     console.log(
         'SINGROOM → http://localhost:' +
             port +
