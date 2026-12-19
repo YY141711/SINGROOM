@@ -12,9 +12,16 @@ const button = $('updateInspect'),
     status = $('updateStatus'),
     apply = $('updateApply'),
     auto = $('updateAutoApply');
+const githubCheck = $('updateGitHubCheck'),
+    githubDownload = $('updateGitHubDownload'),
+    githubDetails = $('updateGitHubDetails'),
+    githubProgress = $('updateGitHubProgress'),
+    githubStatus = $('updateGitHubStatus');
+let online = null;
 button.disabled = !local;
 file.disabled = !local;
 auto.disabled = !local;
+githubCheck.disabled = true;
 async function info() {
     if (!local) {
         status.textContent = uiText('update-ui.0d95ac375c86');
@@ -22,6 +29,7 @@ async function info() {
     }
     try {
         current = await api('/api/update/status');
+        githubCheck.disabled = !current.layout;
         $('installedVersion').textContent = uiText('update-ui.89ae3a47d740') + current.version;
         if (!current.layout) status.textContent = uiText('update-ui.6a7c8b57846b');
         else if (current.last?.state === 'error')
@@ -37,6 +45,77 @@ file.onchange = () => {
     pending = null;
     apply.hidden = true;
 };
+function onlineStatus(message) {
+    githubStatus.textContent = message;
+    githubStatus.hidden = !message;
+}
+githubCheck.onclick = async () => {
+    githubCheck.disabled = true;
+    githubDownload.hidden = true;
+    githubDetails.hidden = true;
+    online = null;
+    onlineStatus(uiText('update.github.checking'));
+    try {
+        ({ update: online } = await api('/api/update/github/check', { method: 'POST' }));
+        if (!online) {
+            onlineStatus(uiText('update.github.current'));
+            return;
+        }
+        githubDetails.textContent =
+            'v' + current.version + ' → v' + online.version +
+            ' · ' + (online.size / 1024 ** 2).toFixed(1) + ' MiB\n' + online.notes;
+        githubDetails.hidden = false;
+        githubDownload.hidden = false;
+        onlineStatus('');
+    } catch (error) {
+        onlineStatus(error.message);
+    } finally {
+        githubCheck.disabled = false;
+    }
+};
+githubDownload.onclick = async () => {
+    if (!online || githubDownload.disabled || waiting) return;
+    if (!(await confirmMenu(uiText('update.github.confirm', { 0: online.version })))) return;
+    githubCheck.disabled = true;
+    githubDownload.disabled = true;
+    apply.hidden = true;
+    button.disabled = true;
+    file.disabled = true;
+    auto.disabled = true;
+    pending = null;
+    githubProgress.max = online.size;
+    githubProgress.value = 0;
+    githubProgress.hidden = false;
+    onlineStatus(uiText('update.github.downloading'));
+    let polling = true;
+    const timer = setInterval(async () => {
+        try {
+            const { onlineProgress } = await api('/api/update/status');
+            if (!polling || !onlineProgress) return;
+            githubProgress.value = onlineProgress.bytes;
+            if (onlineProgress.phase === 'verify')
+                onlineStatus(uiText('update.github.verifying'));
+        } catch {}
+    }, 400);
+    try {
+        pending = await api('/api/update/github/download', { method: 'POST' });
+        githubDownload.hidden = true;
+        apply.hidden = false;
+        onlineStatus('');
+    } catch (error) {
+        onlineStatus(error.message);
+    } finally {
+        polling = false;
+        clearInterval(timer);
+        githubProgress.hidden = true;
+        githubCheck.disabled = false;
+        githubDownload.disabled = false;
+        button.disabled = false;
+        file.disabled = false;
+        auto.disabled = false;
+    }
+    if (pending) await startUpdate(true);
+};
 button.onclick = async () => {
     const autoUpdate = auto.checked;
     const f = file.files[0];
@@ -50,6 +129,8 @@ button.onclick = async () => {
     button.disabled = true;
     file.disabled = true;
     auto.disabled = true;
+    githubDownload.disabled = true;
+    githubCheck.disabled = true;
     apply.hidden = true;
     status.textContent = uiText('update-ui.52d5452c6c04');
     try {
@@ -78,6 +159,8 @@ button.onclick = async () => {
             button.disabled = false;
             file.disabled = false;
             auto.disabled = false;
+            githubDownload.disabled = false;
+            githubCheck.disabled = false;
         }
     }
 };
@@ -93,6 +176,8 @@ async function startUpdate(confirmed = false) {
     button.disabled = true;
     file.disabled = true;
     auto.disabled = true;
+    githubDownload.disabled = true;
+    githubCheck.disabled = true;
     try {
         await api('/api/update/apply', {
             method: 'POST',
@@ -149,6 +234,8 @@ async function startUpdate(confirmed = false) {
             button.disabled = false;
             file.disabled = false;
             auto.disabled = false;
+            githubDownload.disabled = false;
+            githubCheck.disabled = false;
         }
     }
 }

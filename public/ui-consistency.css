@@ -262,6 +262,15 @@ body input[type='checkbox'] {
     background: var(--bg);
     cursor: pointer;
 }
+.update-github-details {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+#updateGitHubProgress {
+    width: min(100%, 28rem);
+}
+
 .update-drop-zone.drag-over {
     border-color: var(--pink);
     background: #422536;

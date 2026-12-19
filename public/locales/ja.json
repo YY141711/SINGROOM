@@ -1457,5 +1457,15 @@
     "browserSettings.waiting": "Windowsの設定ウィンドウでブラウザーを選んでください。",
     "browserSettings.saved": "保存しました。次回の起動から反映されます。",
     "release.3170.browser": "表示ブラウザーを設定画面から選択",
-    "release.3170.browserText": "スタジオ設定の「表示ブラウザー」から、インストール済みのブラウザーやポータブル版を選べます。"
+    "release.3170.browserText": "スタジオ設定の「表示ブラウザー」から、インストール済みのブラウザーやポータブル版を選べます。",
+    "update.github.check": "GitHubで更新を確認",
+    "update.github.checking": "GitHubで更新を確認しています…",
+    "update.github.current": "新しい正式版はありません。",
+    "update.github.download": "ダウンロードして更新",
+    "update.github.downloading": "GitHubから更新ZIPをダウンロードしています…",
+    "update.github.verifying": "ダウンロードが完了しました。更新ZIPを検証しています…",
+    "update.github.progress": "更新ZIPのダウンロード進捗",
+    "update.github.confirm": "v{p0}をダウンロードし、検証後にSINGROOMを再起動します。作業を保存してから続けてください。",
+    "release.3180.title": "スタジオ設定からGitHub更新",
+    "release.3180.description": "バージョン、変更点、容量を確認して更新できます。手元のZIPからも更新できます。"
 }

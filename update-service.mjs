@@ -13,11 +13,16 @@ import { systemBusy } from './system-service.mjs';
 import { extractZip, inspectRelease, newerVersion, safeTarget } from './update-package.mjs';
 import { userRootFor } from './data-store.mjs';
 import { notifyUpdateComplete } from './update-windows.mjs';
+import { checkGitHubUpdate, downloadGitHubUpdate } from './github-update.mjs';
+import { assertOfficialSignature, releaseManifestBytes } from './update-signature.mjs';
 const send = (r, s, d) => {
     r.writeHead(s, { 'Content-Type': 'application/json' });
     r.end(JSON.stringify(d));
 };
 const sessions = new Map();
+let onlineRelease = null;
+let onlineProgress = null;
+let checking = false;
 let receiving = false,
     committing = false;
 export const updateBusy = () => receiving || committing;
@@ -55,7 +60,10 @@ export async function updateRoute(
     req,
     res,
     u,
-    { root, port, roomState = () => null, shutdown = () => process.exit(0), launch = spawn },
+    {
+        root, port, roomState = () => null, shutdown = () => process.exit(0), launch = spawn,
+        githubCheck = checkGitHubUpdate, githubDownload = downloadGitHubUpdate, signingKey,
+    },
 ) {
     if (!u.pathname.startsWith('/api/update')) return false;
     if (!localRequest(req)) {
@@ -68,7 +76,7 @@ export async function updateRoute(
         path.basename(root).toLowerCase() === 'app' &&
         fs.existsSync(path.join(install, 'start.cmd'));
     if (u.pathname === '/api/update/status' && req.method === 'GET') {
-        send(res, 200, { version, layout, busy: updateBusy(), last: readUpdateResult(root) });
+        send(res, 200, { version, layout, busy: updateBusy(), last: readUpdateResult(root), onlineProgress });
         return true;
     }
     const busy = () =>
@@ -77,7 +85,27 @@ export async function updateRoute(
         cacheProcessBusy(userRootFor(root)) ||
         !['idle', undefined].includes(roomState()?.phase) ||
         Boolean(roomState()?.queue?.length);
-    if (u.pathname === '/api/update/inspect' && req.method === 'POST') {
+    if (u.pathname === '/api/update/github/check' && req.method === 'POST') {
+        if (!layout) throw Error('GitHub更新はWindows配布版から利用できます。');
+        if (checking || updateBusy()) {
+            send(res, 409, { error: '更新の確認または準備が進行中です。' });
+            return true;
+        }
+        checking = true;
+        onlineRelease = null;
+        try {
+            const release = await githubCheck(version);
+            if (release) onlineRelease = { root, release, checkedAt: Date.now() };
+            send(res, 200, {
+                update: release ? { version: release.version, size: release.size, notes: release.notes } : null,
+            });
+        } finally {
+            checking = false;
+        }
+        return true;
+    }
+    const download = u.pathname === '/api/update/github/download';
+    if ((u.pathname === '/api/update/inspect' || download) && req.method === 'POST') {
         if (!layout)
             throw Error('旧構成の環境は、先にデータ移行ツールで新しい構成へ移行してください');
         if (receiving || committing || busy()) {
@@ -86,25 +114,44 @@ export async function updateRoute(
             });
             return true;
         }
+        const remote = download ? onlineRelease : null;
+        if (download && (checking || remote?.root !== root || remote.release.expiresAt <= Date.now() ||
+            Date.now() - remote.checkedAt > 30 * 60 * 1000))
+            throw Error('先にGitHubの更新を確認してください。');
         receiving = true;
         const id = randomUUID(),
             job = safeTarget(install, '.singroom-update/' + id);
-        fs.mkdirSync(job, { recursive: true });
         try {
+            fs.mkdirSync(job, { recursive: true });
             const file = path.join(job, 'package.zip');
             let bytes = 0;
-            await pipeline(
-                req,
-                new Transform({
-                    transform(chunk, _, cb) {
-                        bytes += chunk.length;
-                        cb(bytes > 2 * 1024 ** 3 ? Error('更新ZIPは2GBまでです') : null, chunk);
-                    },
-                }),
-                fs.createWriteStream(file, { flags: 'wx' }),
-            );
+            if (remote) {
+                const volume = fs.statfsSync(install);
+                if (volume.bavail * volume.bsize < remote.release.size * 3)
+                    throw Error('更新用の空き容量が不足しています。');
+                onlineProgress = { phase: 'download', bytes, total: remote.release.size };
+                await githubDownload(remote.release, file, count => {
+                    bytes = count;
+                    onlineProgress.bytes = count;
+                });
+                onlineProgress.phase = 'verify';
+            } else {
+                await pipeline(
+                    req,
+                    new Transform({
+                        transform(chunk, _, cb) {
+                            bytes += chunk.length;
+                            cb(bytes > 2 * 1024 ** 3 ? Error('更新ZIPは2GBまでです') : null, chunk);
+                        },
+                    }),
+                    fs.createWriteStream(file, { flags: 'wx' }),
+                );
+            }
             await extractZip(file, path.join(job, 'stage'), { maxBytes: 4 * 1024 ** 3 });
             const release = await inspectRelease(path.join(job, 'stage'));
+            verifyRelease(release, signingKey);
+            if (remote && release.manifest.version !== remote.release.version)
+                throw Error('更新ZIPのバージョンが公式の更新情報と一致しません。');
             if (!newerVersion(release.manifest.version, version))
                 throw Error('現在より新しいバージョンのZIPを選択してください');
             sessions.set(id, { id, job, release, version, created: Date.now() });
@@ -122,9 +169,16 @@ export async function updateRoute(
                 backup: '更新前の本体は .singroom-update 内にバックアップされます',
             });
         } catch (e) {
-            fs.writeFileSync(path.join(job, 'error.txt'), e.message);
+            if (fs.existsSync(job)) {
+                if (remote) {
+                    fs.rmSync(path.join(job, 'package.zip'), { force: true });
+                    fs.rmSync(path.join(job, 'stage'), { recursive: true, force: true });
+                }
+                fs.writeFileSync(path.join(job, 'error.txt'), e.message);
+            }
             throw e;
         } finally {
+            onlineProgress = null;
             receiving = false;
         }
         return true;
@@ -150,6 +204,9 @@ export async function updateRoute(
         try {
             // Recheck after confirmation; uploaded ZIPs cannot write directly into this installation.
             const release = await inspectRelease(path.join(s.job, 'stage'));
+            verifyRelease(release, signingKey);
+            if (s.release.manifest.version !== release.manifest.version)
+                throw Error('検査済みの更新ZIPが変更されました。もう一度選択してください。');
             const config = {
                 install,
                 stage: path.join(s.job, 'stage'),
@@ -189,4 +246,9 @@ export async function updateRoute(
     }
     send(res, 405, { error: 'Method not allowed' });
     return true;
+}
+
+function verifyRelease({ manifest }, key) {
+    if (manifest.signature || manifest.version === '3.18.0' || newerVersion(manifest.version, '3.18.0'))
+        assertOfficialSignature(releaseManifestBytes(manifest), manifest.signature, key);
 }

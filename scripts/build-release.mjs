@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, sign } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import yazl from 'yazl';
 import { ROOT, sourceFiles, walk, audit, checkSecrets, auditArtifactNames } from './audit.mjs';
+import { releaseManifestBytes } from '../update-signature.mjs';
+import { releaseSigningKey } from './sign-update.mjs';
 const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'))).version;
 const output = path.resolve(process.env.SINGROOM_BUILD_OUTPUT || path.join(ROOT, '..'));
 fs.mkdirSync(output, { recursive: true });
@@ -39,6 +41,8 @@ if (!process.argv.includes('--source-only')) {
             rel === '.gitignore' ||
             ['.editorconfig', '.prettierrc.json', 'pyproject.toml'].includes(rel) ||
             rel.startsWith('scripts/') ||
+            rel.startsWith('tests/') ||
+            rel.startsWith('docs/') ||
             rel.startsWith('.github/') ||
             /^test.*\.mjs$/.test(rel) ||
             /\/test_[^/]+\.py$/.test(rel)
@@ -98,7 +102,7 @@ if (!process.argv.includes('--source-only')) {
         Buffer.from(
             '# SINGROOM v' +
                 version +
-                '\n\nZIPをすべて展開し、start.cmdを開いてください。新規導入と更新は同じZIPです。既存環境の更新は設定→アップデートからこのZIPを選びます。データは保護されます。\n\n本体 GPL-3.0-only。詳しい説明・利用条件は app/README.md、完全なライセンス本文は app/LICENSE.md をご覧ください。第三者の楽曲・歌詞・採点データ、AI環境・重みは同梱しません。\n\n対応する完全なソースは同時配布の SINGROOM-v' +
+                '\n\nZIPをすべて展開し、start.cmdを開いてください。更新はスタジオ設定の「アップデート」から行います。GitHubからの更新確認とZIPの選択に対応しています。\n\n本体 GPL-3.0-only。詳しい説明・利用条件は app/README.md、完全なライセンス本文は app/LICENSE.md をご覧ください。第三者の楽曲・歌詞・採点データ、AI環境・重みは同梱しません。\n\n対応する完全なソースは同時配布の SINGROOM-v' +
                 version +
                 '-source.zip です。配布者は両方を同じダウンロード場所に公開してください。\n',
         ),
@@ -111,6 +115,8 @@ if (!process.argv.includes('--source-only')) {
             .sort(([a], [b]) => a.localeCompare(b))
             .map(([rel, b]) => ({ path: rel, size: b.length, sha256: sha(b) })),
     };
+    if (process.env.SINGROOM_SIGN_RELEASE === '1')
+        manifest.signature = sign(null, releaseManifestBytes(manifest), releaseSigningKey()).toString('base64');
     files.set('app/release.json', Buffer.from(JSON.stringify(manifest, null, 2)));
     await zip(
         path.join(output, 'SINGROOM-v' + version + '.zip'),

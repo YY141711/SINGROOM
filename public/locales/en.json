@@ -846,5 +846,15 @@
     "browserSettings.waiting": "Choose a browser in the Windows settings dialog.",
     "browserSettings.saved": "Saved. Your choice takes effect on the next launch.",
     "release.3170.browser": "Choose the display browser in Studio settings",
-    "release.3170.browserText": "Use Display browser in Studio settings to select an installed or portable browser."
+    "release.3170.browserText": "Use Display browser in Studio settings to select an installed or portable browser.",
+    "update.github.check": "Check for updates on GitHub",
+    "update.github.checking": "Checking GitHub for updates…",
+    "update.github.current": "There is no newer stable release.",
+    "update.github.download": "Download and update",
+    "update.github.downloading": "Downloading the update ZIP from GitHub…",
+    "update.github.verifying": "Download complete. Verifying the update ZIP…",
+    "update.github.progress": "Update ZIP download progress",
+    "update.github.confirm": "Download v{p0} and restart SINGROOM after verification. Save your work before continuing.",
+    "release.3180.title": "Update from GitHub in Studio settings",
+    "release.3180.description": "Review the version, release notes and download size. Updating from a local ZIP also works."
 }

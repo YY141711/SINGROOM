@@ -38,8 +38,9 @@
 ## 完了の記録
 
 1. 変更した機能の入口から試し、素材、旧版との違い、再現手順、実測値を残す。
-2. 本体直下のJS試験は `npm test`、Python環境がある場合の試験は `runtime\python\python.exe -m unittest discover -s alignment -p "test*.py"`。現行の合成試験が通っても、実歌唱・GPU・物理マイクの試験済みとは扱わない。
-3. 引き継ぎには「確認済み」「候補」「未検証」「次の一手」を短く残す。証拠のない点数や速度の改善、未決定のモデル・ランタイム名を製品仕様へ昇格させない。
+2. JS試験は `tests/` に機能名で置き、`npm test` で実行する。共通補助は `tests/helpers/` に置き、他のテストファイルを読み込ませない。Python環境がある場合の試験は `runtime\python\python.exe -m unittest discover -s alignment -p "test*.py"`。現行の合成試験が通っても、実歌唱・GPU・物理マイクの試験済みとは扱わない。
+3. 正式版は [版管理と配布](VERSIONING.md) の手順で GitHub Releases に公開する。変更要約は [CHANGELOG.md](CHANGELOG.md)、過去の原本は `docs/archive/releases/` を参照する。
+4. 引き継ぎには「確認済み」「候補」「未検証」「次の一手」を短く残す。証拠のない点数や速度の改善、未決定のモデル・ランタイム名を製品仕様へ昇格させない。
 
 ## 過去版の参照
 

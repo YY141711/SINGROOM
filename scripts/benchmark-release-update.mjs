@@ -26,6 +26,25 @@ const data = join(install, 'UserData');
 const node = join(app, 'runtime/node.exe');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { version } = JSON.parse(fs.readFileSync(join(root, 'package.json')));
+const github = process.env.SINGROOM_TEST_GITHUB_METADATA;
+const preload = join(temp, 'github-fixture.mjs');
+if (github) {
+    for (const file of ['update-service.mjs', 'github-update.mjs', 'update-signature.mjs'])
+        fs.copyFileSync(join(root, file), join(app, file));
+    fs.cpSync(join(root, 'public'), join(app, 'public'), { recursive: true });
+    fs.writeFileSync(preload, `
+import fs from 'node:fs';
+import { Readable } from 'node:stream';
+const live = globalThis.fetch;
+globalThis.fetch = (resource, options) => {
+    const url = String(resource);
+    if (url === 'https://github.com/YY141711/SINGROOM/releases/latest/download/singroom-windows-update.json')
+        return Promise.resolve(new Response(fs.readFileSync(${JSON.stringify(github)})));
+    if (url === 'https://github.com/YY141711/SINGROOM/releases/download/v${version}/SINGROOM-v${version}.zip')
+        return Promise.resolve(new Response(Readable.toWeb(fs.createReadStream(${JSON.stringify(next)}))));
+    return live(resource, options);
+};`);
+}
 const song = {
     id: 'release-song', title: '更新後に残る曲', artist: '試験用',
     type: 'file', url: '/media/fixture.wav',
@@ -58,6 +77,7 @@ const env = {
     SINGROOM_AUTO_EXIT: '0',
     SINGROOM_LOCAL_ONLY: '1',
     SINGROOM_UPDATE_QUIET: '1',
+    ...(github ? { NODE_OPTIONS: '--import=' + pathToFileURL(preload).href } : {}),
 };
 delete env.SINGROOM_USER_DATA;
 delete env.SINGROOM_DATA_FILE;
@@ -107,9 +127,16 @@ try {
             .indexOf(el.closest('.settings-section')));
     assert.ok(index >= 0);
     await page.locator('.settings-sidebar button').nth(index).click();
-    await form.setInputFiles(next);
-    await page.check('#updateAutoApply');
-    await page.click('#updateInspect');
+    if (github) {
+        await page.click('#updateGitHubCheck');
+        await page.locator('#updateGitHubDetails').waitFor({ state: 'visible' });
+        assert.match(await page.locator('#updateGitHubDetails').innerText(), /MiB/);
+        await page.click('#updateGitHubDownload');
+    } else {
+        await form.setInputFiles(next);
+        await page.check('#updateAutoApply');
+        await page.click('#updateInspect');
+    }
     const accepted = page.waitForResponse(response =>
         response.url().endsWith('/api/update/apply') && response.status() === 202,
     { timeout: 120000 });
@@ -149,7 +176,8 @@ try {
     assert.equal(saved.settings.standbyBgms[0].volume, 0.45);
     assert.equal(saved.settings.resultBgm, song.url);
     assert.equal(await hashFile(media), hash);
-    console.log('PASS Studio ZIP inspection, auto-apply and restart, release notes, saved data');
+    console.log('PASS Studio ' + (github ? 'signed GitHub download' : 'ZIP inspection') +
+        ', apply and restart, release notes, saved data');
 } finally {
     if (browser) await browser.close();
     if (server.exitCode === null) server.kill();

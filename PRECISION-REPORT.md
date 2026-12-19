@@ -163,10 +163,10 @@ CPU2スレッド、GPUメモリー50%、1ジョブ/マイクずつ。GPUメモ�
 | public/index.html / app.js / server.mjs | 解析詳細、判定設定、新規環境の採点OFF |
 | setup-readiness.mjs / alignment/requirements-ai-scoring.txt | PESTO入力decode用の既存imageio-ffmpegを任意環境にも確認/導入 |
 | public/locales/ja.json / en.json / introduction-model.js | 日英の操作文とv3.7案内 |
-| test-v370.mjs（新規） / test-v360.mjs / test-vm.mjs / alignment/test_precision.py（新規） | 精度/除外/保持/取消/保存の回帰検証 |
+| tests/scoring-precision-and-capture.test.mjs / tests/ai-scoring-recording-and-jobs.test.mjs / tests/helpers/editor-vm.mjs / alignment/test_precision.py | 精度/除外/保持/取消/保存の回帰検証 |
 | scripts/benchmark-scoring.mjs / benchmark-melody.py（新規） | 権利のある楽曲不要の再現可能な合成比較 |
 | package.json / package-lock.json | v3.7.0と検証登録（npm実行依存の変更なし） |
-| AGENTS.md / EDITOR-DESIGN.md / AI-SCORING-STATUS.md / MODEL-LICENSES.md / DEPENDENCIES.md / README.md / CHANGES-v3.7.0.md / この文書 | 引継ぎ、モデル条件、使い方・測定条件 |
+| AGENTS.md / EDITOR-DESIGN.md / AI-SCORING-STATUS.md / MODEL-LICENSES.md / DEPENDENCIES.md / README.md / CHANGELOG.md / この文書 | 引継ぎ、モデル条件、使い方・測定条件 |
 
 ## 再現方法・確認範囲
 

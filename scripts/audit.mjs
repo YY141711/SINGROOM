@@ -43,7 +43,7 @@ export function sourceFiles(root = ROOT) {
                     jsonFiles.has(e.name)),
         )
         .map((e) => e.name);
-    for (const dir of ['public', 'alignment', 'scripts', '.github'])
+    for (const dir of ['public', 'alignment', 'scripts', 'tests', 'docs', '.github'])
         if (fs.existsSync(path.join(root, dir)))
             for (const f of walk(path.join(root, dir))) {
                 const rel = path.relative(root, f).replaceAll('\\', '/');
@@ -61,6 +61,7 @@ export function sourceFiles(root = ROOT) {
                         '.json',
                         '.yml',
                         '.md',
+                        '.ps1',
                     ].includes(ext)
                 )
                     throw Error('Unexpected source asset: ' + rel);
@@ -101,8 +102,9 @@ export function audit(root = ROOT) {
     if (lock.version !== pkg.version || lock.packages[''].version !== pkg.version) {
         throw Error('Package and lockfile versions must match');
     }
-    if (!fs.existsSync(path.join(root, `CHANGES-v${pkg.version}.md`))) {
-        throw Error('Release changes document is missing');
+    const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+    if (!changelog.split(/\r?\n/).includes('## v' + pkg.version)) {
+        throw Error('Current release entry is missing from CHANGELOG.md');
     }
     if (lock.packages[''].license !== 'GPL-3.0-only') throw Error('Root license mismatch');
     let count = 0;
