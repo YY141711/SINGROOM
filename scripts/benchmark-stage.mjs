@@ -300,13 +300,28 @@ async function verifyController(page, song) {
         await page.goto(base + '/?touch=1');
 
         await page.click('#songSearchMode');
+        if (process.env.SINGROOM_SCREEN_DIR)
+            await page.screenshot({ path: join(process.env.SINGROOM_SCREEN_DIR, 'search' + width + '.png') });
         assert.ok(await page.locator('#recommendationList').evaluate((e) => e.clientHeight > 250));
+        if (width >= 768) {
+            await page.click('#letterBoard [data-char="か"]');
+            await page.click('#letterBoard [data-kbd="voiced"]');
+            assert.equal(await page.inputValue('#search'), 'が');
+            await page.click('#letterBoard [data-kbd="clear"]');
+            await page.click('#letterBoard [data-kbd="mode"]');
+            await page.click('#letterBoard [data-char="A"]');
+            assert.equal(await page.inputValue('#search'), 'A');
+            await page.click('#letterBoard [data-kbd="mode"]');
+        }
         await page.fill('#search', '夏');
-        await page.press('#search', 'Enter');
+        if (width >= 768) await page.click('#letterBoard [data-kbd="search"]');
+        else await page.press('#search', 'Enter');
         const item = page.locator('#library [data-song]').nth(18);
         await item.click();
         const reserve = page.locator('#detailReserveOriginal');
         await reserve.waitFor();
+        if (process.env.SINGROOM_SCREEN_DIR)
+            await page.screenshot({ path: join(process.env.SINGROOM_SCREEN_DIR, 'detail' + width + '.png') });
         assert.ok(await reserve.evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight));
         await page.click('#songBack');
         assert.ok(
@@ -318,16 +333,19 @@ async function verifyController(page, song) {
         await page.press('#search', 'Enter');
         await page.click('#library [data-clear-search]');
         assert.equal(await page.locator('#library [data-song]').count(), 42);
-        await page.click('#touchNav [data-view=remote]');
+        await page.click('#roomBar [data-view=remote]');
+        if (process.env.SINGROOM_SCREEN_DIR)
+            await page.screenshot({ path: join(process.env.SINGROOM_SCREEN_DIR, 'remote' + width + '.png') });
         if (width === 375) {
             await page.click('[data-remote-tab=mix]');
-            assert.ok(await page.isVisible('.remote-mix'));
+            assert.ok(await page.isVisible('.console-mixer'));
             await page.click('[data-remote-tab=transport]');
-            assert.ok(!(await page.isVisible('.remote-mix')));
+            assert.ok(!(await page.isVisible('.console-mixer')));
         }
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     // 実際のイベント配信と主画面のコマンド処理を使い、自動再生だけを止める。
+    if (await page.isVisible('#roomMore')) await page.click('#roomMore');
     await page.click('#usersButton');
     await page.click('[data-user-detail="guest"]');
     assert.equal(await page.locator('.profile-view-buttons button').count(), 1);
@@ -349,8 +367,8 @@ async function verifyController(page, song) {
         await page.locator('#profileHistoryList').evaluate((el) => el.scrollTop),
         profileTop,
     );
-    await page.click('#touchNav [data-view=home]');
-    await page.click('#touchHome .home-history');
+    await page.click('#roomBar [data-view=home]');
+    await page.click('#selectionDesk .home-history');
     await page.click('[data-history-song="song13"]');
     await page.click('#songBack');
     await page.waitForFunction(() => document.activeElement?.dataset.historySong === 'song13');
@@ -369,7 +387,7 @@ async function verifyController(page, song) {
         Player.prototype.next = async () => {};
     });
     await other.goto(base + '/?touch=1');
-    for (const tab of [page, other]) await tab.click('#touchNav [data-view=queue]');
+    for (const tab of [page, other]) await tab.click('#roomBar [data-view=queue]');
     for (let i = 0; i < 3; i++) {
         await page.evaluate(async (songId) => {
             const { channel } = await import('/shared.js');
@@ -465,6 +483,7 @@ async function verifyLongEditor(page, song) {
 async function verifyEditor(page, song, replay) {
     page.setDefaultTimeout(10000);
     await page.goto(base + '/?touch=1');
+    if (await page.isVisible('#roomMore')) await page.click('#roomMore');
     await page.waitForSelector('#touchSettings');
     await page.click('#touchSettings');
     await page.waitForSelector('#settingsDialog[open] .settings-topbar');
@@ -621,6 +640,7 @@ async function verifyEditor(page, song, replay) {
         assert.equal(saved.scoreSource.trackIndex, 1);
     }
     await page.reload();
+    if (await page.isVisible('#roomMore')) await page.click('#roomMore');
     await page.waitForSelector('#touchSettings');
     await page.evaluate(async (id) => (await import('/song-page.js')).openSongPage(id), saved.id);
     await page.click('#detailEdit');
@@ -646,8 +666,9 @@ stage: try {
         settings: {
             ...(longEditor ? { language: 'en' } : {}),
             firstRunPending: false,
-            seenReleaseVersion: '3.9.0',
+            seenReleaseVersion: '3.10.0',
             scoring: !stageCheck && !migration,
+            experimentalCenteredPitch: process.argv.includes('--centered'),
             autoMicLatency: process.argv.includes('--auto-delay'),
             ...(process.argv.includes('--legacy-delay') ? { latency: 100 } : {}),
             aiScoring: process.argv.includes('--ai'),
@@ -978,7 +999,7 @@ stage: try {
         assert.ok(!(await page.isVisible('#lineupCard')));
         assert.ok(!(await page.isVisible('#rollingLyrics')));
         await page.waitForFunction(() => !document.querySelector('#media').paused);
-        await touch.click('#touchNav [data-view=remote]');
+        await touch.click('#roomBar [data-view=remote]');
         await touch.click('.remote-play');
         await page.waitForSelector('#stageControlNotice.compact-pause', { timeout: 4000 });
         assert.ok(await page.locator('#media').evaluate((el) => el.paused));
@@ -1056,6 +1077,13 @@ stage: try {
     const history = (await read()).history;
     assert.equal(history.length, migration ? 3 : 1);
     assert.equal(history[0].results.length, process.argv.includes('--four') ? 4 : 1);
+    if (!migration && !stageCheck) {
+        for (const { result } of history[0].results) {
+            assert.equal(result.diagnostics.scoreScale, 'soft-low-v1');
+            assert.equal(result.scoringPipeline, process.argv.includes('--centered')
+                ? 'reference-370-centered-2' : 'reference-370');
+        }
+    }
     assert.ok(Number.isFinite(times.history));
     const scores = await page
         .locator('#stageResult [data-score]')

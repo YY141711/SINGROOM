@@ -1,18 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The controller palette stops at the editor and stage boundaries. */
-.remote-switch {
-    display: none;
-}
 body.touch-mode {
     --room-bg: var(--bg);
     --room-surface: var(--panel);
     --room-control: var(--control);
     --room-accent: var(--accent);
     --room-selected: var(--selection);
-    --room-muted: #aebbc5;
+    --room-muted: var(--muted);
     --room-top: 110px;
     background: var(--room-bg);
-    color: #e1e7ec;
+    color: #efeef2;
 }
 body.touch-mode > header {
     background: var(--room-bg);
@@ -23,45 +20,28 @@ body.touch-mode > header {
 body.touch-mode .logo span {
     color: var(--room-accent);
 }
-body.touch-mode #touchNav {
-    background: var(--room-surface);
-    padding: 8px 2%;
-    gap: 6px;
-    height: 66px;
-    min-height: 0;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-}
 body.touch-mode
-    :is(#touchNav, #touchHome, #searchPanel, #songPage, #remotePanel, #discoveryPage, #queuePanel)
+    :is(#searchPanel, #songPage, #discoveryPage, #queuePanel)
     button:not(.danger, .primary, .selected, [aria-pressed='true'], .artist-link, .subtle) {
     background: var(--room-control);
     border-color: #49464f;
     color: #fafcfe;
 }
-body.touch-mode #touchNav button {
-    min-width: 0;
-    min-height: 44px;
-    padding: 4px;
-    font-size: clamp(0.875rem, 1.38vw, 1.1rem);
-    line-height: 1.25;
-    white-space: normal;
-    word-break: keep-all;
-}
 body.touch-mode
-    :is(#touchNav, #touchHome, #searchPanel, #songPage, #remotePanel, #queuePanel)
+    :is(#searchPanel, #songPage, #queuePanel)
     button:is(.selected, [aria-pressed='true']) {
     background: var(--room-selected);
     color: var(--accent-text);
     border-color: var(--accent);
     box-shadow: inset 3px 0 var(--room-accent);
 }
-body.touch-mode :is(#searchPanel, #songPage, #remotePanel, #actionConfirmDialog) button.primary {
+body.touch-mode :is(#searchPanel, #songPage, #actionConfirmDialog) button.primary {
     background: var(--room-accent);
     color: #210912;
     border-color: transparent;
 }
 body.touch-mode
-    :is(#touchNav, #touchHome, #searchPanel, #songPage, #remotePanel, #discoveryPage, #queuePanel)
+    :is(#searchPanel, #songPage, #discoveryPage, #queuePanel)
     button:focus-visible {
     outline: 2px solid #f4d57d;
     outline-offset: 2px;
@@ -116,24 +96,8 @@ body.touch-mode #searchBack {
     align-self: start;
     min-height: 44px;
 }
-body.touch-mode #searchPanel #searchWorkspace:not([hidden]) {
-    grid-template-columns: minmax(0, 72fr) minmax(0, 28fr);
-    gap: 16px;
-    flex: 1 1 0;
-    min-height: 0;
-}
-body.touch-mode #recommendations:not([hidden]) {
-    background: var(--room-surface);
-    padding: 10px;
-    gap: 8px;
-}
 body.touch-mode #suggestionHint {
     display: none;
-}
-body.touch-mode #recommendations h3 {
-    margin: 0;
-    font-size: 1rem;
-    color: #fafcfe;
 }
 body.touch-mode #refreshRecommendations {
     min-height: 44px;
@@ -166,7 +130,7 @@ body.touch-mode :is(#library, #recommendationList, #discoveryItems) button.song-
     padding: 10px 16px;
     text-align: left;
     background: var(--room-surface);
-    border: 1px solid #303b44;
+    border: 1px solid var(--line);
 }
 body.touch-mode :is(#library, #recommendationList, #discoveryItems) .song-card :is(b, small) {
     width: 100%;
@@ -270,7 +234,7 @@ body.touch-mode #songPage .detail-actions {
     align-self: stretch;
     grid-template-rows: repeat(3, 1fr);
     gap: 10px;
-    padding-top: 56px;
+    padding-top: 32px;
     margin: 0;
 }
 body.touch-mode #songPage .detail-actions button {
@@ -289,48 +253,11 @@ body.touch-mode #songPage .detail-key-controls button {
 body.touch-mode #songPage #detailKeyRange {
     accent-color: var(--room-accent);
 }
-body.touch-mode #remotePanel {
-    margin: 0 auto;
-    padding: 0;
-    max-width: 1200px;
-}
-body.touch-mode #remotePanel .remote-columns {
-    gap: 20px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-}
-body.touch-mode #remotePanel .remote-mix {
-    gap: 8px;
-    grid-auto-rows: auto;
-    grid-template-rows: none;
-}
-body.touch-mode #remotePanel .number-control {
-    grid-template-columns: minmax(0, 1fr) 48px 72px 48px;
-    gap: 8px;
-    min-height: 44px;
-}
-body.touch-mode #remotePanel .number-control button {
-    min-height: 44px;
-    height: 44px;
-}
-body.touch-mode #remotePanel .number-control :is(b, output) {
-    font-size: 1.375rem;
-}
-body.touch-mode #remotePanel .remote-actions {
-    gap: 10px;
-}
-body.touch-mode #remotePanel .remote-actions button {
-    min-height: 56px;
-    font-size: 1rem;
-}
 @media (hover: hover) {
     body.touch-mode
         :is(
-            #touchNav,
-            #touchHome,
             #searchPanel,
             #songPage,
-            #remotePanel,
             #discoveryPage,
             #queuePanel
         )
@@ -339,34 +266,7 @@ body.touch-mode #remotePanel .remote-actions button {
         border-color: #627580;
     }
 }
-@media (max-width: 850px) {
-    body.touch-mode {
-        --room-top: 148px;
-    }
-    body.touch-mode #touchNav {
-        height: 104px;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        padding: 6px 10px;
-        gap: 4px;
-    }
-    body.touch-mode #touchNav button {
-        font-size: 0.875rem;
-    }
-}
 @media (max-width: 650px) {
-    body.touch-mode {
-        --room-top: 192px;
-    }
-    body.touch-mode #touchNav {
-        height: 148px;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    body.touch-mode #searchPanel #searchWorkspace:not([hidden]) {
-        grid-template-columns: minmax(0, 1fr);
-    }
-    body.touch-mode #keyboard {
-        display: none;
-    }
     body.touch-mode #library button.song-card {
         grid-template-columns: 0 minmax(0, 1fr) auto auto;
         gap: 2px 4px;
@@ -381,22 +281,6 @@ body.touch-mode #remotePanel .remote-actions button {
     }
     body.touch-mode #songPage .detail-actions {
         padding-top: 0;
-    }
-    body.touch-mode #remotePanel .remote-columns {
-        display: block;
-    }
-    body.touch-mode #remotePanel .remote-switch {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
-        margin: 8px 0;
-    }
-    body.touch-mode #remotePanel .remote-switch button {
-        min-height: 44px;
-    }
-    body.touch-mode #remotePanel [data-tab='transport'] .remote-mix,
-    body.touch-mode #remotePanel [data-tab='mix'] .remote-mix + div {
-        display: none;
     }
 }
 body.touch-mode.keyboard-open #searchPanel .search-results-layout {
@@ -558,19 +442,6 @@ body.touch-mode.compact-search.keyboard-open[data-view='search'] {
 body.touch-mode.compact-search.keyboard-open[data-view='search'] header {
     display: none;
 }
-body.touch-mode.compact-search.keyboard-open[data-view='search'] #touchNav {
-    height: var(--room-top);
-    display: flex;
-    padding: 4px 8px;
-    overflow-x: auto;
-    flex-wrap: nowrap;
-}
-body.touch-mode.compact-search.keyboard-open #touchNav button {
-    flex: none;
-    white-space: nowrap;
-    padding-inline: 12px;
-    height: 44px;
-}
 body.touch-mode.compact-search.keyboard-open[data-view='search'] main {
     height: calc(var(--search-height) - var(--room-top));
 }
@@ -588,24 +459,10 @@ body.touch-mode.compact-search.keyboard-open #searchInputRow > :is(input, button
     height: 44px;
     padding-block: 4px;
 }
-body.touch-mode.compact-search.keyboard-open #searchPanel #recommendations {
-    padding: 4px;
-    gap: 4px;
-}
-body.touch-mode.compact-search.keyboard-open #searchWorkspace {
-    min-height: 134px;
-}
 @media (max-width: 650px) {
     body.touch-mode #searchInputRow input {
         font-size: 1rem;
         min-width: 0;
-    }
-    body.touch-mode #recommendations .row {
-        flex-wrap: wrap;
-        gap: 4px;
-    }
-    body.touch-mode #recommendations h3 {
-        overflow-wrap: anywhere;
     }
 }
 

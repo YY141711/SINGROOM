@@ -124,10 +124,10 @@ test('Canvas scrubbing follows left hold without a playhead hit object', async (
 test('Home separates search from browsing, duration removes SONG', () => {
     const html = fs.readFileSync(new URL('./public/index.html', import.meta.url), 'utf8');
     assert.ok(html.includes('class="home-history"'));
-    const home = html.slice(html.indexOf('id="touchHome"'), html.indexOf('<main>'));
-    assert.match(home, /home-search.*data-search="title".*data-search="artist"/s);
+    const home = html.slice(html.indexOf('id="selectionDesk"'), html.indexOf('<main>'));
+    assert.match(home, /home-search.*data-search="artist".*data-search="title"/s);
     assert.match(home, /home-browse.*data-discovery="ranking".*data-discovery="genres".*home-history/s);
-    assert.doesNotMatch(home, /<svg|♛|◷/);
+    assert.doesNotMatch(home, /♛|◷/);
     assert.ok(!html.includes('<p class="section-label">SONG</p>'));
 });
 

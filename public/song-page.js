@@ -98,13 +98,14 @@ export function renderSongPage() {
     $('detailTitle').textContent = s.title;
     favoriteButton.disabled = !(db.users || []).some((user) => user.id !== 'guest');
     $('detailArtist').textContent =
-        (s.artist || uiText('song-page.fa3d7f5db4de')) + (s.artist ? ' →' : '');
+        (s.artist || uiText('song-page.fa3d7f5db4de'));
     $('detailArtist').disabled = !s.artist;
     $('detailCredits').innerHTML = [
         [uiText('song-page.633f6620b449'), s.composer],
         [uiText('song-page.1bf8258367c1'), s.lyricist],
         [uiText('song-page.62ef900a8f5d'), s.year],
     ]
+        .filter(([, value]) => value)
         .map(
             ([k, v]) =>
                 '<div><dt>' +

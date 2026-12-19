@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { setupRoomBar } from './room-bar.js';
 import { t as uiText } from './i18n.js';
 import { scoringPolicy } from './scoring-policy.js';
 import { openScoringPage, configureScoringPage } from './scoring-page.js';
@@ -5,7 +7,6 @@ import { aiResultHTML } from './ai-scoring-ui.js';
 import { configureStagePreview, receiveTimelinePreview } from './timeline-stage-preview.js';
 import { guideAvailability } from './guide-model.js';
 import { needsLocalEdit } from './song-status.js';
-// SPDX-License-Identifier: GPL-3.0-only
 import { markSVG } from './technique-marks.js';
 import { openBgmSettings, saveBgmSettings } from './bgm-ui.js';
 import { combineResults } from './performance-model.js';
@@ -55,7 +56,7 @@ import { openEditor } from './editor.js';
 import { Player, resultHTML } from './player.js';
 const touch = new URLSearchParams(location.search).has('touch');
 document.body.classList.toggle('touch-mode', touch);
-if (touch) document.querySelector('.logo').href = '/?touch=1';
+if (touch) setupRoomBar();
 if (!touch) {
     const heartbeat = () => api('/api/heartbeat', { method: 'POST' }).catch(() => {});
     heartbeat();
@@ -193,9 +194,6 @@ function updateState() {
     if (!$('queue')) return;
     $('queueCount').textContent = state.queue.length;
     $('currentTitle').textContent = state.title || '';
-    $('nowPlaying').textContent = state.title
-        ? uiText('app.6fa911680c15') + state.title
-        : uiText('app.2f3ee0fc0581');
     $('playState').textContent = {
         idle: uiText('app.2f3ee0fc0581'),
         preparing: state.waitingForAudio ? uiText('playback.waiting') : uiText('app.9e305eab23dd'),
@@ -204,6 +202,14 @@ function updateState() {
         results: uiText('app.7db6c5deccd9'),
         ending: uiText('app.4dbd1ca9d610'),
     }[state.phase];
+    if (touch) {
+        const next = state.queue[0];
+        $('deskPhase').textContent = state.title ? $('playState').textContent : uiText('room.playing');
+        $('nowPlaying').textContent = state.title || uiText('app.2f3ee0fc0581');
+        $('deskNext').textContent = next
+            ? db.songs.find((song) => song.id === next.songId)?.title || uiText('app.d758cf179dd6')
+            : uiText('room.empty');
+    }
     $('elapsed').textContent = fmt(state.time || 0);
     $('duration').textContent = fmt(state.duration || 0);
     $('seek').max = state.duration || 100;
@@ -276,7 +282,7 @@ function updateState() {
     (
         target ||
         (sameRow || fallback)?.querySelector('button:enabled') ||
-        document.querySelector('#touchNav [data-view="queue"]')
+        document.querySelector('#roomBar [data-view="queue"]')
     )?.focus();
 }
 function songCards(songs) {
@@ -304,7 +310,6 @@ function songCards(songs) {
     );
 }
 function render() {
-    requestAnimationFrame(fitKeyboard);
     const currentGenre = $('genreFilter').value;
     $('genreFilter').innerHTML =
         uiText('app.9e2fd62f8389') +
@@ -406,9 +411,9 @@ function render() {
 }
 function navSelection() {
     $('scoringToggle').classList.toggle('selected', view === 'scoring');
-    const songs = document.querySelector('#touchNav [data-view="home"]');
+    const songs = document.querySelector('#roomBar [data-view="home"]');
     songs.classList.toggle('selected', ['home', 'search', 'discovery', 'history', 'song'].includes(view));
-    for (const item of document.querySelectorAll('#touchNav button, #usersButton'))
+    for (const item of document.querySelectorAll('#roomBar button, #usersButton'))
         item.setAttribute('aria-current', item.classList.contains('selected') ? 'page' : 'false');
     for (const b of document.querySelectorAll('[data-discovery]'))
         b.classList.toggle(
@@ -454,7 +459,7 @@ function setView(v) {
     $('usersPage').hidden = v !== 'users';
     $('userDetailPage').hidden = v !== 'userDetail';
     $('historyPanel').hidden = !isHistory;
-    $('touchHome').hidden = v !== 'home';
+    $('selectionDesk').hidden = v !== 'home';
     $('discoveryPage').hidden = !discovery;
     $('browsePanel').hidden = touch
         ? !['search', 'queue', 'song', 'discovery', 'users', 'userDetail', 'scoring'].includes(v)
@@ -475,6 +480,7 @@ function setView(v) {
     for (const b of document.querySelectorAll('[data-view]'))
         b.classList.toggle('selected', b.dataset.view === v);
     if (v === 'search') render();
+    if (v === 'remote' && touch) remoteMix();
     if (returning) restoreList(returning);
     $('usersButton').classList.toggle('selected', ['users', 'userDetail'].includes(v));
     navSelection();
@@ -507,7 +513,7 @@ document.addEventListener('click', async (e) => {
     if (!b) return;
     if (b.dataset.view) setView(b.dataset.view);
     if (b.dataset.remoteTab) {
-        document.querySelector('.remote-columns').dataset.tab = b.dataset.remoteTab;
+        document.querySelector('.console-body').dataset.tab = b.dataset.remoteTab;
         for (const tab of document.querySelectorAll('[data-remote-tab]'))
             tab.setAttribute('aria-pressed', String(tab === b));
     }
@@ -643,20 +649,15 @@ window.visualViewport?.addEventListener('resize', fitPhoneSearch);
 window.addEventListener('resize', fitPhoneSearch);
 fitPhoneSearch();
 
-function fitKeyboard() {
-    if (view !== 'search' || !keyboardOpen || innerWidth <= 650) return;
-    const top = $('searchWorkspace').getBoundingClientRect().top;
-    $('searchWorkspace').style.height = Math.max(120, innerHeight - top - 84) + 'px';
-}
 function keyboard() {
-    $('keyboard').innerHTML =
-        '<div class="kana-grid">' +
+    $('letterBoard').innerHTML =
+        '<div class="key-matrix">' +
         keyboardCells(kana)
             .map((c) =>
                 !c.label
                     ? ''
                     : '<button type="button" style="grid-row:' +
-                      c.row +
+                      c.row + (c.height ? ' / span ' + c.height : '') +
                       ';grid-column:' +
                       c.col +
                       ' / span ' +
@@ -671,18 +672,15 @@ function keyboard() {
                             ? ' class="keyboard-modifier"'
                             : '') +
                       '>' +
-                      esc(c.label) +
+                      esc(c.span ? uiText('keypad.' + (c.action === 'mode' && !kana ? 'kana' : c.action)) : c.label) +
                       '</button>',
             )
             .join('') +
         '</div>';
-    requestAnimationFrame(fitKeyboard);
 }
-window.addEventListener('resize', fitKeyboard);
-window.addEventListener('viewchange', () => requestAnimationFrame(fitKeyboard));
 
 keyboard();
-$('keyboard').onclick = (e) => {
+$('letterBoard').onclick = (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     let v = $('search').value;
@@ -1016,10 +1014,10 @@ function updateSearchUI(q, field, genre, tag) {
     $('searchBack').hidden = keyboardOpen || Boolean(selectedArtist);
     $('sortLabel').hidden = keyboardOpen;
     $('artistBack').hidden = !selectedArtist;
-    $('keyboard').hidden = !keyboardOpen;
+    $('letterBoard').hidden = !keyboardOpen;
     $('library').hidden = !p.showLibrary;
-    $('recommendations').hidden = !p.showSide;
-    $('searchWorkspace').hidden = !keyboardOpen;
+    $('candidatePanel').hidden = !p.showSide;
+    $('finderBody').hidden = !keyboardOpen;
     $('suggestionHeading').textContent = uiText('html.b3cd0ed8a602');
     document.body.classList.toggle('keyboard-open', keyboardOpen && view === 'search');
     $('searchPanel').classList.remove('show-recommendations');
@@ -1139,7 +1137,7 @@ function remoteMix() {
         const enabled = available[kind === 'guide' ? 'vocal' : 'melody'];
         const input = $('remote' + kind[0].toUpperCase() + kind.slice(1));
         input.disabled = !enabled;
-        input.closest('.number-control').title = enabled
+        input.closest('.mix-line').title = enabled
             ? ''
             : kind === 'guide'
               ? uiText('app.ac19b73248a0')

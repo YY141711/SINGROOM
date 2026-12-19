@@ -12,7 +12,7 @@ export function keyboardCells(kana = true) {
           ]
         : ['123456789', 'QWERTYUIO', 'ASDFGHJKL', 'ZXCVBNM　　', '-_. ,/:;!', '　　　　?　　'];
     const cells = rows.flatMap((row, y) =>
-        [...row].map((char, x) => ({ label: char.trim(), char, row: y + 1, col: x + 3 })),
+        [...row].map((char, x) => ({ label: char.trim(), char, row: y + 1, col: x + 1 })),
     );
     if (kana)
         for (const [i, char] of [...'わをん゛゜ー'].entries())
@@ -21,18 +21,18 @@ export function keyboardCells(kana = true) {
                 char: i < 3 || i === 5 ? char : undefined,
                 action: i === 3 ? 'voiced' : i === 4 ? 'semi' : undefined,
                 row: i + 1,
-                col: 12,
+                col: 10,
             });
     else
         cells.push(
-            { label: '0', char: '0', row: 1, col: 12 },
-            { label: 'P', char: 'P', row: 2, col: 12 },
+            { label: '0', char: '0', row: 1, col: 10 },
+            { label: 'P', char: 'P', row: 2, col: 10 },
         );
     cells.push(
-        { label: kana ? '英数' : 'かな', action: 'mode', row: 6, col: 1, span: 2 },
-        { label: '一字消す', action: 'back', row: 1, col: 13, span: 2 },
-        { label: '消去', action: 'clear', row: 2, col: 13, span: 2 },
-        { label: '検索', action: 'search', row: 6, col: 13, span: 2 },
+        { label: kana ? '英数' : 'かな', action: 'mode', row: 3, col: 11, span: 2, height: 2 },
+        { label: '一字消す', action: 'back', row: 1, col: 11, span: 2 },
+        { label: '消去', action: 'clear', row: 2, col: 11, span: 2 },
+        { label: '検索', action: 'search', row: 5, col: 11, span: 2, height: 2 },
     );
     return cells;
 }
