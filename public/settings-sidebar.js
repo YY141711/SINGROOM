@@ -83,6 +83,17 @@ rail.append(search,nav);
 const title=document.createElement('h3');
 content.prepend(title);
 const links=new Map();
+const shortcuts = [
+    ['volume', 'volume'], ['micLatencyTestStart', 'delay'], ['leakMicIndex', 'leak'],
+    ['noiseSuppression', 'noise'], ['standbyBgmFile', 'bgm'], ['detectFonts', 'font'],
+    ['setupStorageSummary', 'caption'],
+];
+const normalizeSearch = value => value.normalize('NFKC').toLowerCase().trim();
+const controlLabel = element => normalizeSearch(Array.from(element.childNodes)
+    .map(node => node.nodeType === Node.TEXT_NODE || node.nodeName === 'SPAN' ? node.textContent : '')
+    .join(' '));
+let bestMatch;
+const matches = new Map();
 const empty=document.createElement('p');
 empty.textContent=t('room.noSetting');
 empty.hidden=true;
@@ -112,7 +123,7 @@ for (const [key,items] of Object.entries(categories)) {
         const btn=document.createElement('button');
         btn.type='button';
         btn.textContent=summary.textContent.trim();
-        btn.onclick=()=>activate(group);
+        btn.onclick = () => activateMatch(group);
         btn.dataset.section=group.querySelector('[id]')?.id || key;
         links.set(group,btn);
         list.append(btn);
@@ -123,21 +134,50 @@ for (const [key,items] of Object.entries(categories)) {
 }
 nav.append(empty);
 save.type='button';
+function activateMatch(group) {
+    activate(group);
+    const control = matches.get(group)?.control;
+    if (!control) return;
+    const field = control.closest('label') || control;
+    field.scrollIntoView({ block: 'nearest' });
+    if (!control.matches('input[type=file], button:disabled')) control.focus({ preventScroll: true });
+}
 function filter() {
-    const query=search.value.trim().normalize('NFKC').toLowerCase();
-    for (const [group,btn] of links) {
-        const labels=[...group.querySelectorAll('label,summary,h3,h4,button')];
-        btn.hidden=!!query && !labels.some(label=>label.textContent.normalize('NFKC').toLowerCase().includes(query));
-        btn.parentElement.hidden=!btn.parentElement.querySelector('button:not([hidden])');
+    const query = normalizeSearch(search.value);
+    matches.clear();
+    bestMatch = null;
+    for (const [group, button] of links) {
+        const candidates = [{ name: normalizeSearch(button.textContent), score: 3 }];
+        for (const [id, key] of shortcuts) {
+            const control = byId(id);
+            if (group.contains(control))
+                candidates.push({ name: normalizeSearch(t('studio.search.' + key)), control, score: 4 });
+        }
+        for (const field of group.querySelectorAll('label,button,h4')) {
+            if (field.hidden) continue;
+            const control = field.matches('button') ? field :
+                field.querySelector('input,select,textarea');
+            candidates.push({ name: controlLabel(field), control, score: 1 });
+        }
+        const match = query ? candidates.filter(entry => entry.name.includes(query))
+            .sort((a, b) => b.score - a.score)[0] : null;
+        button.hidden = Boolean(query && !match);
+        if (match) {
+            matches.set(group, match);
+            if (!bestMatch || match.score > bestMatch.score) bestMatch = { ...match, group };
+        }
     }
-    empty.hidden=!!nav.querySelector('button:not([hidden])');
+    for (const category of nav.querySelectorAll(':scope > div'))
+        category.hidden = !category.querySelector('button:not([hidden])');
+    empty.hidden = Boolean(nav.querySelector('button:not([hidden])'));
 }
 search.oninput=filter;
 search.onkeydown=e=>{
     if (e.isComposing) return;
     if (e.key==='Enter') {
         e.preventDefault();
-        nav.querySelector('button:not([hidden])')?.click();
+        if (bestMatch) activateMatch(bestMatch.group);
+        else if (!search.value.trim()) nav.querySelector('button:not([hidden])')?.click();
     } else if (e.key==='Escape' && search.value) {
         e.preventDefault();
         search.value='';

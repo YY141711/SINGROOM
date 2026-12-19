@@ -71,6 +71,7 @@ export class Player {
         this.centeredPitch = false;
         this.phase = 'idle';
         this.queue = [];
+        this.acceptedReservations = new Set();
         this.song = null;
         this.key = 0;
         this.singers = [];
@@ -98,6 +99,7 @@ export class Player {
         return {
             phase: this.phase,
             waitingForAudio: Boolean(this.audioPrompt?.open),
+            paused: this.phase === 'playing' && !this.playing(),
             queue: this.queue,
             songId: this.song?.id || null,
             performanceId: this.phase === 'playing' ? this.performanceId : null,
@@ -1078,6 +1080,29 @@ export class Player {
                 : uiText('player.1485b1f21634');
         this.publish();
     }
+    enqueue(value, requestId) {
+        if (requestId && this.acceptedReservations.has(requestId)) return true;
+        const entry = queueEntry(value);
+        const song = db.songs.find(item => item.id === entry.songId);
+        if (!song) return false;
+        if (value?.priority) this.queue.unshift(entry);
+        else this.queue.push(entry);
+        if (requestId) {
+            this.acceptedReservations.add(requestId);
+            if (this.acceptedReservations.size > 512)
+                this.acceptedReservations.delete(this.acceptedReservations.values().next().value);
+        }
+        this.publish();
+        toast(
+            (value?.priority
+                ? uiText('player.8141acf50cb1')
+                : uiText('player.c9fb44b895c6')) +
+                song.title + ' / ' + (song.artist || uiText('player.fa3d7f5db4de')),
+            false,
+            'reservation',
+        );
+        return true;
+    }
     async next() {
         if (this.phase !== 'idle') return;
         while (this.queue.length) {
@@ -1221,26 +1246,9 @@ export class Player {
                     { key: value?.key },
                 );
                 break;
-            case 'queue': {
-                const entry = queueEntry(value),
-                    song = db.songs.find((s) => s.id === entry.songId);
-                if (!song) return;
-                if (value?.priority) this.queue.unshift(entry);
-                else this.queue.push(entry);
-                this.publish();
-                toast(
-                    (value?.priority
-                        ? uiText('player.8141acf50cb1')
-                        : uiText('player.c9fb44b895c6')) +
-                        song.title +
-                        ' / ' +
-                        (song.artist || uiText('player.fa3d7f5db4de')),
-                    false,
-                    'reservation',
-                );
-                if (this.phase === 'idle') await this.next();
+            case 'queue':
+                if (this.enqueue(value)) await this.next();
                 break;
-            }
             case 'remove': {
                 const at = this.queue.findIndex((e) => e.id === value);
                 if (at >= 0) {

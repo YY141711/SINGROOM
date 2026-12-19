@@ -27,18 +27,24 @@ export function setupTimelinePanes({ svg, viewport, zoom, unified, onPreference 
     divider.setAttribute('aria-orientation', 'horizontal');
     divider.setAttribute('aria-label', uiText('timeline.pane.resize'));
     stack.insertBefore(divider, noteViewport);
-    let paneRatio = 0.42;
+    const defaultRatio = 0.42;
+    let paneRatio = null;
+    let shownRatio = defaultRatio;
     const sizePanes = () => {
         const available = Math.max(0, stack.clientHeight - 32);
         const minimum = Math.min(60, available / 2);
-        stack.style.setProperty(
-            '--cue-pane-height',
-            `${Math.max(minimum, Math.min(available - minimum, available * paneRatio))}px`,
-        );
+        const captionHeight = available * (paneRatio ?? defaultRatio);
+        // The first caption starts below the waveform. Keep it visible in the initial split.
+        const preferred = paneRatio === null
+            ? Math.max(captionHeight, Math.min(146, available - 96))
+            : captionHeight;
+        const applied = Math.max(minimum, Math.min(available - minimum, preferred));
+        stack.style.setProperty('--cue-pane-height', `${applied}px`);
+        shownRatio = available > 0 ? applied / available : defaultRatio;
         divider.hidden = unified.checked;
         divider.setAttribute('aria-valuemin', '15');
         divider.setAttribute('aria-valuemax', '85');
-        divider.setAttribute('aria-valuenow', String(Math.round(paneRatio * 100)));
+        divider.setAttribute('aria-valuenow', String(Math.round(shownRatio * 100)));
         // Divider changes viewport height. The drawing keeps one pixel per SVG unit.
         svg.style.height = `${unified.checked ? total : base}px`;
         noteSvg.style.height = `${total - base}px`;
@@ -64,7 +70,7 @@ export function setupTimelinePanes({ svg, viewport, zoom, unified, onPreference 
         event.preventDefault();
         paneRatio = Math.max(
             0.15,
-            Math.min(0.85, paneRatio + (event.key === 'ArrowUp' ? -0.05 : 0.05)),
+            Math.min(0.85, shownRatio + (event.key === 'ArrowUp' ? -0.05 : 0.05)),
         );
         sizePanes();
     };

@@ -666,6 +666,7 @@ export async function openTimeline() {
     $('timelineMV').pause?.();
     $('timelineMV').hidden = true;
     $('timelineMVEmpty').hidden = false;
+    $('timelineMVEmpty').textContent = uiText('html.19ebb72728a7');
     ensureAudio().catch((e) => toast(e.message));
     history.reset();
     multi = [];

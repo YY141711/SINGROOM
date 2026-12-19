@@ -252,3 +252,24 @@ test('Migration materializes internal model file links and rejects external link
             else process.env.SINGROOM_USER_DATA = saved;
         }
     }));
+
+test('An unchanged song revision is reused for settings and history, including after reloading', () =>
+    withTemp(root => {
+        const index = path.join(root, 'data/library.json');
+        const original = song();
+        const stored = writeLibrary(index, { songs: [original], settings: {}, history: [] });
+        const folder = path.join(root, 'Songs', original.id, stored.songs[0].localData.revision);
+        const parts = fs.readdirSync(folder).map(name => path.join(folder, name));
+        const timestamp = new Date('2000-01-01T00:00:00Z');
+        for (const file of parts) fs.utimesSync(file, timestamp, timestamp);
+        const edited = readLibrary(index);
+        edited.settings.volume = 0.4;
+        edited.history.push({ songId: original.id });
+        assert.equal(writeLibrary(index, edited).songs[0].localData.revision,
+            stored.songs[0].localData.revision);
+        assert.ok(parts.every(file => fs.statSync(file).mtimeMs === timestamp.valueOf()));
+        edited.songs[0].notes[0].midi = 62;
+        writeLibrary(index, edited);
+        assert.equal(readLibrary(index).songs[0].notes[0].midi, 62);
+        assert.ok(parts.every(file => fs.statSync(file).mtimeMs === timestamp.valueOf()));
+    }));

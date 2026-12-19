@@ -81,8 +81,13 @@ export function writeLibrary(file, library) {
                 ['pitch.local', parts.pitch],
                 ['media.local.json', parts.media],
                 ['karaoke.okm', parts.karaoke],
-            ])
-                atomicJSON(path.join(dir, name), value);
+            ]) {
+                const target = path.join(dir, name);
+                const info = fs.lstatSync(target, { throwIfNoEntry: false });
+                if (info && !info.isFile()) throw Error('曲データの保存先がファイルではありません');
+                // The revision identifies immutable content. Fill missing parts before committing the index.
+                if (!info) atomicJSON(target, value);
+            }
             const metadata = { ...song, localData: { version: 1, revision } };
             for (const key of [
                 'cues',

@@ -38,6 +38,52 @@ export function roomService(root, port) {
         typeof value === 'string' &&
         Buffer.byteLength(value) === Buffer.byteLength(token) &&
         timingSafeEqual(Buffer.from(value), Buffer.from(token));
+    let stageClient;
+    const reservations = new Map();
+    const send = (res, status, payload) => {
+        if (res.destroyed) return;
+        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(payload));
+    };
+    const event = (stream, data) => stream.write('data: ' + JSON.stringify(data) + '\n\n');
+    function settle(request, status, outcome) {
+        clearTimeout(request.timer);
+        request.result = { outcome };
+        for (const res of request.waiting) send(res, status, request.result);
+        request.waiting.clear();
+        if (outcome !== 'reserved') reservations.delete(request.id);
+    }
+    function reserve(res, data) {
+        const { requestId, value } = data;
+        if (!/^[\w-]{1,80}$/.test(requestId ?? '') || typeof requestId !== 'string' ||
+            typeof value?.songId !== 'string' || !/^[\w-]{1,100}$/.test(value.songId) ||
+            typeof value.userId !== 'string' || !value.userId || value.userId.length > 160 ||
+            !Number.isInteger(value.key) || Math.abs(value.key) > 6 ||
+            typeof value.priority !== 'boolean' || typeof value.guide !== 'boolean' ||
+            !Number.isFinite(value.guideLevel) || value.guideLevel < 0 || value.guideLevel > 1
+        ) throw Error('Invalid reservation');
+        const selection = JSON.stringify([value.songId, value.userId, value.key, value.priority,
+            value.guide, value.guideLevel]);
+        const existing = reservations.get(requestId);
+        if (existing) {
+            if (existing.selection !== selection) return send(res, 409, { error: 'Invalid reservation request' });
+            if (existing.result) return send(res, 200, existing.result);
+            existing.waiting.add(res);
+            res.once('close', () => existing.waiting.delete(res));
+            return;
+        }
+        if (!clients.has(stageClient)) return send(res, 200, { outcome: 'offline' });
+        if (reservations.size >= 512) {
+            const completed = [...reservations.values()].find(item => item.result);
+            if (!completed) return send(res, 200, { outcome: 'unconfirmed' });
+            reservations.delete(completed.id);
+        }
+        const request = { id: requestId, selection, stage: clients.get(stageClient), waiting: new Set([res]) };
+        reservations.set(requestId, request);
+        res.once('close', () => request.waiting.delete(res));
+        request.timer = setTimeout(() => settle(request, 200, 'unconfirmed'), 4000);
+        event(request.stage, data);
+    }
     return {
         authorize(req) {
             return (
@@ -102,7 +148,16 @@ export function roomService(root, port) {
                 const timer = setInterval(() => res.write(': ping\n\n'), 15000);
                 req.on('close', () => {
                     clearInterval(timer);
-                    if (clients.get(id) === res) clients.delete(id);
+                    if (clients.get(id) !== res) return;
+                    clients.delete(id);
+                    if (stageClient !== id) return;
+                    stageClient = null;
+                    lastState = null;
+                    for (const request of reservations.values()) {
+                        if (!request.result && request.stage === res) settle(request, 200, 'unconfirmed');
+                    }
+                    for (const stream of clients.values())
+                        event(stream, { type: 'state', state: { phase: 'idle', queue: [] } });
                 });
                 return true;
             }
@@ -114,14 +169,32 @@ export function roomService(root, port) {
                 }
                 const { client, data } = JSON.parse(raw);
                 if (
-                    !['command', 'state', 'hello', 'refresh', 'notice', 'preview'].includes(
+                    !['command', 'state', 'hello', 'refresh', 'notice', 'preview', 'reservationResult'].includes(
                         data?.type,
                     )
                 )
                     throw Error('Invalid message');
                 if (data.type === 'state' && !localRequest(req))
                     throw Error('主画面の状態は起動PCからのみ送信できます');
-                if (data.type === 'state') lastState = data;
+                if (data.type === 'reservationResult') {
+                    const request = reservations.get(data.requestId);
+                    if (!localRequest(req) || !request || request.result ||
+                        clients.get(client) !== request.stage) {
+                        send(res, 200, { ok: false });
+                        return true;
+                    }
+                    settle(request, 200, data.accepted === true ? 'reserved' : 'unavailable');
+                    send(res, 200, { ok: true });
+                    return true;
+                }
+                if (data.type === 'command' && data.cmd === 'queue' && 'requestId' in data) {
+                    reserve(res, data);
+                    return true;
+                }
+                if (data.type === 'state' && clients.has(client)) {
+                    stageClient = client;
+                    lastState = data;
+                }
                 for (const [id, r] of clients)
                     if (id !== client) r.write('data: ' + JSON.stringify(data) + '\n\n');
                 res.writeHead(200, { 'Content-Type': 'application/json' });

@@ -77,7 +77,14 @@ channel.onmessage = async ({ data }) => {
     if (player) {
         if (data.type === 'preview') receiveTimelinePreview(data);
         if (data.type === 'notice') toast(data.message, false);
-        if (data.type === 'command') await executeCommand(data.cmd, data.value);
+        if (data.type === 'command' && data.cmd === 'queue' && data.requestId) {
+            // Acknowledgement means the reservation reached the queue, even if playback starts immediately.
+            const accepted = player.enqueue(data.value, data.requestId);
+            channel.postMessage({ type: 'reservationResult', requestId: data.requestId, accepted });
+            if (accepted) player.next().catch(error => toast(error.message));
+        } else if (data.type === 'command') {
+            await executeCommand(data.cmd, data.value);
+        }
         if (data.type === 'hello') player.publish();
     }
     if (data.type === 'refresh') {
@@ -569,5 +576,6 @@ if (touch) {
 if (player) {
     document.querySelector('.display-toolbar').hidden = false;
     $('displaySurface').hidden = false;
+    player.publish();
 }
 document.body.removeAttribute('data-booting');

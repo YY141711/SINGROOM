@@ -619,7 +619,12 @@ const server = http.createServer(async (req, res) => {
             fs.createReadStream(file).pipe(res);
         }
     } catch (e) {
-        if (!res.headersSent) send(res, 400, { error: e.message });
+        if (!res.headersSent && ['EPERM', 'EACCES', 'EBUSY', 'ENOSPC'].includes(e.code)) {
+            console.error('SINGROOM storage', e.code);
+            send(res, 503, { error: e.code === 'ENOSPC'
+                ? '空き容量が不足しています。容量を確保して再試行してください。'
+                : 'ファイルを使用中か、書き込めません。使用しているアプリや権限を確認して再試行してください。' });
+        } else if (!res.headersSent) send(res, 400, { error: e.message });
         else res.end();
     }
 });

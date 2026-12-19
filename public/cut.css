@@ -76,7 +76,7 @@
     display:grid;grid-template-rows:minmax(125px,38%) minmax(0,1fr);gap:8px;min-width:0;min-height:0;
 }
 #timelineDialog .cut-dock #timelineSharedPreview {
-    display:grid;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) minmax(42px,.52fr);
+    display:grid;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) minmax(90px,.52fr);
     min-width:0;min-height:0;gap:4px;position:static;height:auto;padding:10px;background:var(--panel);
 }
 #timelineDialog .cut-dock #timelineSharedPreview :is(figure,#timelineStage) {
@@ -215,4 +215,31 @@
     #timelineSyncDialog .alignment-columns {display:block;overflow:auto}
     #timelineSyncDialog .alignment-columns > :is(div,section) {overflow:visible;border:0}
     #timelineSyncDialog .alignment-results {border-top:1px solid var(--line)}
+}
+
+#timelineDialog .cut-dock:has(#timelineMV[hidden]) {
+    grid-template-rows: clamp(160px, 26%, 192px) minmax(0, 1fr);
+}
+#timelineDialog .cut-dock #timelineSharedPreview:has(#timelineMV[hidden]) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+}
+#timelineDialog .cut-dock #timelineSharedPreview:has(#timelineMV[hidden]) > figure {
+    height: auto;
+    padding: 2px 0;
+    background: transparent;
+}
+#timelineDialog .timeline-preview:has(#timelineMV[hidden]) > figure p {
+    margin: 0;
+    padding: 0;
+}
+@media (max-height: 660px) and (min-width: 760px) {
+    #timelineDialog .editor-transport {
+        gap: 6px;
+    }
+    #timelineDialog .editor-transport #editorPlay {
+        min-width: 74px;
+    }
+    #timelineDialog .preview-transport {
+        padding-block: 4px;
+    }
 }

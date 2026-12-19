@@ -313,3 +313,16 @@ dialog label {display:block;margin-top:16px}
     #confirm[open] {padding:14px}
     .reader-page {gap:8px}
 }
+
+.first-song {margin:auto;padding-block:24px}
+.score-status {color:var(--muted);font-style:normal;font-size:.875rem}
+.record .score-status {margin-inline-start:8px}
+.queue-entry {flex:1;display:grid;gap:4px}
+.queue-entry strong,.queue-entry small {overflow-wrap:anywhere}
+.deck-heading {display:flex;justify-content:space-between;align-items:center;gap:8px}
+#playStatus {color:var(--muted);font-size:.875rem}
+#reserveStatus:not(:empty) {margin-block:12px}
+#toast {inset:auto 0 64px;padding:12px 16px}
+@media (max-width:680px) {
+    #toast {bottom:112px}
+}
