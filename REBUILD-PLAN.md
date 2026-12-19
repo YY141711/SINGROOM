@@ -539,3 +539,16 @@ S05で歌手・曲を分けた実歌唱評価を行い、同一人物の音量�
 - 字幕クリップの直接編集と歌詞をまとめて見る作業を往復する。[Kdenlive Subtitles](https://docs.kdenlive.org/en/effects_and_filters/subtitles.html)
 
 採用するのは試験で有効だった操作方法。各製品の画面・素材の複製は前提にしない。
+
+## 2026-12-14　選曲方式の比較と制作画面の再構成
+
+| 根拠 | 採用判断 |
+| --- | --- |
+| [SmartDAM Ai 取扱説明書 p.13](https://www.dkkaraoke.co.jp/business/karaoke_service/products_denmoku/smartdam_ai/tm30_v01.pdf#page=13) はトップから検索方法を選び、おすすめにも移動できる | 決めている人の曲名・歌手名と、まだ迷っている人の一覧を区別。入力中の横欄が全機種にあるとは判断しない |
+| [JOYSOUND らくらくリモコン](https://www.joysound.com/web/s/function/rakuraku) は操作を絞り次の文字を案内する | 次の文字を強調。登録読みの誤りや濁点入力のため無効化しない |
+| [デンモクアプリ](https://www.clubdam.com/apps/denmokuapp/) の条件検索と並べ替え、[キョクナビ](https://shop.joysound.com/column/sing/kyokunavi/) の端末の違い | 曲や歌手を絞った後の一覧に並べ替えを集約。スマホでは端末入力を活用 |
+| [日本リサーチセンター](https://www.nrc.co.jp/report/170412.html)、[WE LABOとJOYSOUNDの調査](https://www.onward-hd.co.jp/release/2026/20260123.html) | 選曲に迷う状況や気分に合う選択肢に対し、手元の履歴・タグを使用。調査対象や時期が異なり、候補欄の支持率や位置の優劣は不明 |
+
+ボタンの採用数と利用頻度を混同しない。利用者評価では既知の曲を予約するまでの時間、迷った場合の選曲率、押し間違いを別々に測る。現段階で利用者実験は未実施。
+
+制作の保持対象はレイヤー、パート、タイミング、読み、入出力、履歴と保存の機能。配置やプルダウンの維持は求めない。検索で同じ歌詞が複数ある場合は時刻で区別する。長尺試験では300行・1200音符の後半を歌詞から選択し、パートを設定して元に戻す。ブラウザ試験は scripts/benchmark-stage.mjs の --desk、--editor、--editor-long、--stage-ui を使用。--controller は従来画面の互換試験。

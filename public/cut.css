@@ -1,0 +1,135 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#addDialog[open],#timelineDialog[open],#settingsDialog[open] {
+    --bg:#121319;--panel:#1c1e26;--accent:#ff709e;--selection:#542338;
+    --accent-text:#ff9ebe;--muted:#bfc1ce;
+    background:var(--bg);border:0;color:#f5f6ff;
+}
+#settingsDialog .mic-test-panel,#settingsDialog .settings-section .mic-test-panel,
+#settingsDialog .mic-test-panel :is(.form-grid,.row) {background:var(--panel);border-color:#393b46}
+#addDialog[open] {
+    width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;
+    margin:0;padding:0;overflow:auto;border-radius:0;scrollbar-gutter:auto;
+}
+#addDialog .song-editor-topbar,#timelineDialog .editor-topbar {
+    padding:8px 16px;display:flex;align-items:center;gap:10px;
+    background:var(--panel);border:0;border-bottom:1px solid #343640;
+}
+#addDialog .song-editor-topbar {position:sticky;top:0;min-height:56px;z-index:40}
+#addDialog .song-editor-topbar #editHeading {flex:1;margin:0}
+#addDialog .song-editor-topbar .preview-editor-entry {
+    background:#30323f;color:#fff;box-shadow:none;width:auto;margin:0;
+}
+#addDialog #songForm.desktop-song-editor {
+    display:flex;flex-direction:column;align-items:stretch;padding:0;gap:0;
+    width:100%;max-width:1440px;margin:auto;
+}
+#addDialog #songForm .section-title {
+    font-size:1.5rem;padding:20px 28px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#addDialog #songForm .editor-category-nav {
+    position:sticky;top:56px;z-index:15;display:flex;flex-flow:row wrap;gap:4px;
+    height:auto;max-height:none;overflow:visible;padding:8px 24px;background:var(--bg);
+}
+#addDialog #songForm .editor-category-nav button {
+    width:auto;min-height:34px;font-size:.9rem;margin:0;padding:6px 12px;
+}
+#addDialog #songForm.desktop-song-editor>.settings-section {
+    display:block;width:auto;margin:8px 24px 0;background:var(--panel);border:0;padding:20px;
+}
+#addDialog #songForm>.settings-section>summary {display:none}
+#addDialog #songForm .settings-section[hidden] {display:none}
+#addDialog :is(.song-names,.song-credits) {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px 32px;
+}
+#addDialog .song-credits {margin-top:20px;padding-top:20px;border-top:1px solid #393b46}
+#addDialog .song-names #makeReadings {width:fit-content;margin:0}
+#addDialog #songForm label {color:#d7d9e4;font-size:.9rem;margin:0;line-height:1.5}
+#addDialog #songForm :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select),
+#timelineDialog .cut-dock :is(input:not([type=checkbox],[type=range]),select) {
+    background:var(--bg);border:1px solid #505360;border-radius:5px;color:#fff;
+}
+#addDialog #songForm #editMaintenance.song-management {margin:16px 24px;background:none;border:0;padding:0}
+#addDialog #editMaintenance button {width:auto;display:inline-flex;margin:0 8px 0 0}
+#addDialog #editMaintenance summary {display:none}
+#timelineDialog[open] {padding:0;gap:0;border-radius:0}
+#timelineDialog .timeline-workspace {
+    display:grid;grid-template-columns:minmax(0,1fr) clamp(318px,29vw,490px);
+    gap:8px;padding:8px;min-width:0;overflow:hidden;grid-template-rows:minmax(0,1fr);
+}
+#timelineDialog .timeline-left {min-width:0;gap:6px;display:flex;flex-direction:column}
+#timelineDialog .timeline-left>.cut-tools {background:var(--panel);flex:none}
+#timelineDialog .cut-tabs {display:flex;gap:4px;padding:4px 8px}
+#timelineDialog .cut-tabs button {background:transparent;border:0;font-size:.9rem;color:#dedfe7}
+#timelineDialog .cut-tabs button[aria-pressed=true],
+#timelineDialog .part-choices button[aria-pressed=true] {background:#873052;color:white}
+#timelineDialog .cut-panel {
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;min-height:50px;
+    max-height:18vh;overflow:auto;border-top:1px solid #343640;
+}
+#timelineDialog .cut-panel :is(button,label,select,input) {margin:0;font-size:.85rem}
+#timelineDialog .cut-panel :is(label,.timeline-source-selectors,.timeline-correction-tools,.timeline-preview-options) {
+    display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0;max-width:100%;margin:0;
+}
+#timelineDialog .cut-panel :is(select,input[type=number]) {width:auto;max-width:180px;min-height:32px;padding:4px 8px}
+#timelineDialog .cut-panel label {white-space:normal}
+#timelineDialog .cut-dock {
+    display:grid;grid-template-rows:minmax(125px,38%) minmax(0,1fr);gap:8px;min-width:0;min-height:0;
+}
+#timelineDialog .cut-dock #timelineSharedPreview {
+    display:grid;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) minmax(42px,.52fr);
+    min-width:0;min-height:0;gap:4px;position:static;height:auto;padding:10px;background:var(--panel);
+}
+#timelineDialog .cut-dock #timelineSharedPreview :is(figure,#timelineStage) {
+    grid-column:1;grid-row:auto;min-height:0;height:100%;width:100%;background:#0e0f14;
+    border:0;margin:0;
+}
+#timelineDialog .cut-dock .editor-inspector {padding:12px;overflow:auto;min-width:0}
+#timelineDialog .selection-navigation {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#timelineDialog .selection-navigation h3 {grid-column:1/-1}
+#timelineDialog .selection-navigation button {margin:0}
+#timelineDialog .cut-dock #timelineFields {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;
+}
+#timelineDialog .cut-dock #timelineFields>* {grid-column:1/-1;min-width:0;width:auto;margin:0}
+#timelineDialog .cut-dock #timelineFields .timeline-time-field {grid-column:auto}
+#timelineDialog .cut-dock #timelineFields input {width:100%;height:34px}
+#timelineDialog .cut-dock #timelineFields label {font-size:.9rem;color:#d0d2df}
+#timelineDialog .part-choices {display:flex;flex-wrap:wrap;gap:5px}
+#timelineDialog .part-choices button {margin:0;font-size:.84rem}
+#timelineDialog .timeline-left #timelineTransportSlot {flex:none}
+#timelineDialog .timeline-left .preview-transport {padding:6px;gap:6px}
+#timelineDialog .timeline-left .editor-transport {flex-wrap:nowrap;min-width:0}
+#timelineDialog .timeline-left #editorSeek {flex:1 1 0;min-width:36px}
+#timelineDialog .timeline-left .preview-transport label input[type=range] {width:clamp(56px,7vw,130px)}
+#timelineDialog #timelineStatus:not(:empty) {font-size:.84rem;line-height:1.5;padding:2px 12px;overflow:auto}
+#timelineDialog .timeline-left .timeline-pane-stack {flex:1 1 0;min-height:0}
+@media (max-width:950px) {
+    #timelineDialog .timeline-workspace {grid-template-columns:minmax(0,1fr) 274px}
+    #timelineDialog .cut-tabs button {padding-inline:5px}
+    #timelineDialog .timeline-left .editor-transport {flex-wrap:wrap}
+    #addDialog #songForm .editor-category-nav {position:static;padding:8px}
+    #addDialog #songForm.desktop-song-editor>.settings-section {margin:6px;padding:12px}
+}
+@media (max-width:760px) {
+    #timelineDialog .timeline-workspace {display:flex;flex-direction:column;overflow:auto}
+    #timelineDialog .timeline-left {height:70vh;flex:none}
+    #timelineDialog .cut-dock {grid-template-rows:200px auto;flex:none}
+    #timelineDialog .cut-tabs {flex-wrap:wrap}
+    #addDialog :is(.song-names,.song-credits) {grid-template-columns:1fr}
+    #addDialog .song-editor-topbar {flex-wrap:wrap}
+}
+
+#timelineDialog .cut-dock {padding:0;background:transparent;border:0;margin:0}
+#timelineDialog .cut-tabs {flex-wrap:wrap}
+#timelineDialog .cut-panel:has(.find-line) {max-height:22vh}
+#timelineDialog .find-line {width:65%;height:34px;min-height:34px}
+#timelineDialog .line-list {display:grid;gap:3px;width:100%;min-width:0}
+#timelineDialog .line-list button {overflow:hidden;text-overflow:ellipsis;text-align:left;white-space:pre;min-width:0}
+#addDialog .credit-field {display:grid;gap:4px}
+#addDialog .name-lookup button {font-size:.85rem;color:#ff9ebe;padding:4px;background:transparent;min-height:30px;margin:0}
+#addDialog .name-lookup button:hover {text-decoration:underline}
+#addDialog .name-lookup>div:not([hidden]) {display:grid;gap:4px}
+#addDialog .source-choices {display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 16px}
+#addDialog .source-choices button {font-size:.9rem;min-height:36px;margin:0}
+#addDialog .source-choices button[aria-pressed=true] {color:white;background:#873052}
+#addDialog #songForm [hidden], #timelineDialog .cut-panel[hidden] {display:none!important}

@@ -1228,3 +1228,21 @@ for (const [id, type] of [
     $(id).parentElement.insertAdjacentHTML('afterbegin', markSVG(type));
 
 $('touchSettings').onclick = () => $('settings').click();
+
+// Keep production tools on their original data/permission boundary.
+if (touch) {
+    const params = new URLSearchParams(location.search);
+    const tool = params.get('tool');
+    if (params.get('touch') === 'classic') {
+        if (tool) document.querySelector('#roomBar [data-view="home"]').addEventListener('click', () => location.assign('/?touch=1'));
+        const ids = { add: 'add', users: 'usersButton', settings: 'touchSettings', scoring: 'scoringToggle' };
+        if (Object.hasOwn(ids, tool)) $(ids[tool]).click();
+        if (tool === 'remote' || tool === 'history') setView(tool);
+        if (tool === 'edit') {
+            const item = db.songs.find(s => s.id === params.get('song'));
+            if (item) openEditor(item);
+        }
+        if (tool === 'song' && db.songs.some(s => s.id === params.get('song')))
+            openSongPage(params.get('song'), 'home');
+    }
+}

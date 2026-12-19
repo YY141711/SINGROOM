@@ -226,7 +226,7 @@ async function verifyPhoneSearch(page) {
     await setLanguage('en');
     try {
         await page.setViewportSize({ width: 320, height: 660 });
-        await page.goto(base + '/?touch=1');
+        await page.goto(base + '/?touch=classic');
         await page.waitForSelector('#userCards [data-user-detail]', { state: 'attached' });
         await page.click('#artistSearchMode');
         assert.match(await page.innerText('#searchHeading'), /artist/i);
@@ -292,12 +292,58 @@ async function verifyController(page, song) {
         }));
         await route.fulfill({ response, json: data });
     });
+    if (process.argv.includes('--desk')) {
+        page.on('pageerror', e => console.error(e.message));
+        page.on('console', m => { if(m.type()==='error') console.error(m.text()); });
+        for (const [width,height,layout] of [[1024,768,'split'],[768,600,'keys'],[375,812,'native'],[320,640,'native']]) {
+            await page.setViewportSize({width,height});
+            await page.goto(base+'/?touch=1');
+            await page.click('#songSearchMode');
+            assert.equal(await page.getAttribute('#finder','data-layout'),layout);
+            if(process.env.SINGROOM_SCREEN_DIR) await page.screenshot({path:join(process.env.SINGROOM_SCREEN_DIR,'desk'+width+'.png')});
+            if(layout!=='native') {
+                await page.click('#keys [data-value="か"]');
+                await page.click('#keys [data-value="voiced"]');
+                assert.equal(await page.inputValue('#search'),'が');
+                assert.ok(await page.locator('#keys button').evaluateAll(nodes=>nodes.every(n=>n.offsetWidth>=44&&n.offsetHeight>=44)));
+            }
+            await page.fill('#search','夏');
+            await page.press('#search','Enter');
+            await page.click('[data-do=song][data-value="song1"]');
+            await page.click('[data-do=reserve][data-value=regular]');
+            await page.selectOption('#singer','listener');
+            await page.click('[data-do=cancel]');
+            await page.click('#roomBar [data-do=remote]');
+            await page.waitForSelector('.mix');
+            assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
+        }
+        await page.setViewportSize({width:1280,height:800});
+        await page.goto(base+'/?touch=classic&tool=add');
+        await page.waitForSelector('#addDialog[open]');
+        const shot = async name=>{
+            if(process.env.SINGROOM_SCREEN_DIR) await page.screenshot({path:join(process.env.SINGROOM_SCREEN_DIR,name+'.png')});
+        };
+        await shot('song311');
+        await page.click('.name-lookup button');
+        await page.fill('.name-lookup input:visible','歌手名 10');
+        await page.selectOption('.name-lookup select:visible',{index:1});
+        assert.equal(await page.inputValue('[name=artist]'),'歌手名 10');
+        await page.click('.editor-category-nav button:nth-child(5)');
+        await page.click('.source-choices:visible [value=file]');
+        assert.ok(await page.isVisible('#visualFileLabel'));
+        await page.click('.preview-editor-entry');
+        await page.waitForSelector('#timelineDialog[open]');
+        await shot('editor311');
+        assert.deepEqual(errors,[]);
+        console.log('Desk + production OK');
+        return;
+    }
     for (const [width, height] of [
         [1024, 768],
         [375, 812],
     ]) {
         await page.setViewportSize({ width, height });
-        await page.goto(base + '/?touch=1');
+        await page.goto(base + '/?touch=classic');
 
         await page.click('#songSearchMode');
         if (process.env.SINGROOM_SCREEN_DIR)
@@ -386,7 +432,7 @@ async function verifyController(page, song) {
         const { Player } = await import('/player.js');
         Player.prototype.next = async () => {};
     });
-    await other.goto(base + '/?touch=1');
+    await other.goto(base + '/?touch=classic');
     for (const tab of [page, other]) await tab.click('#roomBar [data-view=queue]');
     for (let i = 0; i < 3; i++) {
         await page.evaluate(async (songId) => {
@@ -420,7 +466,7 @@ async function verifyLongEditor(page, song) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.setDefaultTimeout(20000);
-    await page.goto(base + '/?touch=1');
+    await page.goto(base + '/?touch=classic');
     await page.evaluate(async (id) => (await import('/song-page.js')).openSongPage(id), song.id);
     await page.click('#detailEdit');
     await page.click('.preview-editor-entry');
@@ -431,23 +477,15 @@ async function verifyLongEditor(page, song) {
         [1280, 720],
     ]) {
         await page.setViewportSize({ width, height });
-        const menus = page.locator('.editor-tool-menu');
-        for (const menu of await menus.all()) {
-            await menu.locator('summary').click();
-            const box = await menu.locator('.editor-menu-body').boundingBox();
-            assert.ok(
-                box.x >= 0 &&
-                    box.y >= 0 &&
-                    box.x + box.width <= width &&
-                    box.y + box.height <= height,
-                JSON.stringify(box),
-            );
-            assert.ok(
-                await menu
-                    .locator('.editor-menu-body')
-                    .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
-            );
-            await page.keyboard.press('Escape');
+        const tools = page.locator('.cut-tabs button');
+        assert.equal(await tools.count(),6);
+        for (const tool of await tools.all()) {
+            await tool.click();
+            const panel = page.locator('.cut-panel:visible');
+            const box = await panel.boundingBox();
+            assert.ok(box.x >=0 && box.y>=0 && box.x+box.width<=width &&
+                box.y+box.height<=height,JSON.stringify(box));
+            assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
         }
         assert.ok(
             await page
@@ -457,6 +495,13 @@ async function verifyLongEditor(page, song) {
                 ),
         );
     }
+    await page.fill('.find-line','Line 298');
+    await page.click('.line-list button');
+    assert.equal(Number(await page.inputValue('#timelineStart')),596);
+    await page.click('[data-part-choice="heart"]');
+    assert.equal(await page.getAttribute('[data-part-choice="heart"]','aria-pressed'),'true');
+    await page.click('#timelineUndo');
+    assert.equal(await page.getAttribute('[data-part-choice="heart"]','aria-pressed'),'false');
     await page.locator('#editorSeek').evaluate((el) => {
         el.value = '597.5';
         el.dispatchEvent(new Event('input'));
@@ -482,7 +527,7 @@ async function verifyLongEditor(page, song) {
 }
 async function verifyEditor(page, song, replay) {
     page.setDefaultTimeout(10000);
-    await page.goto(base + '/?touch=1');
+    await page.goto(base + '/?touch=classic');
     if (await page.isVisible('#roomMore')) await page.click('#roomMore');
     await page.waitForSelector('#touchSettings');
     await page.click('#touchSettings');
@@ -591,7 +636,7 @@ async function verifyEditor(page, song, replay) {
     assert.ok(await page.isHidden('#timelineDialog .editor-unsaved'));
     for (const mode of ['captions', 'notes', 'balanced']) {
         const choice = page.locator('[data-pane-view="' + mode + '"]');
-        await choice.locator('xpath=ancestor::details/summary').click();
+        await page.locator('.cut-tabs button').nth(2).click();
         await choice.click();
         const [a, b] = await page.evaluate(() =>
             ['timelineViewport', 'timelineNoteViewport'].map(
@@ -666,7 +711,7 @@ stage: try {
         settings: {
             ...(longEditor ? { language: 'en' } : {}),
             firstRunPending: false,
-            seenReleaseVersion: '3.10.0',
+            seenReleaseVersion: '3.11.0',
             scoring: !stageCheck && !migration,
             experimentalCenteredPitch: process.argv.includes('--centered'),
             autoMicLatency: process.argv.includes('--auto-delay'),
@@ -768,7 +813,7 @@ stage: try {
         await verifyLongEditor(page, song);
         break stage;
     }
-    if (process.argv.includes('--controller')) {
+    if (process.argv.includes('--controller') || process.argv.includes('--desk')) {
         await verifyController(page, song);
         break stage;
     }
@@ -780,10 +825,10 @@ stage: try {
         await page.click('#songSearchMode');
         await page.fill('#search', 'Microphone');
         await page.press('#search', 'Enter');
-        await page.click('#library [data-song="check-noise"]');
-        await page.click('#detailReserve');
-        await page.click('[data-reservation-user="singer"]');
-        await page.click('#actionConfirmYes');
+        await page.click('[data-do=song][data-value="check-noise"]');
+        await page.click('[data-do=reserve][data-value=regular]');
+        await page.selectOption('#singer','singer');
+        await page.click('[data-do=apply]');
         await firstStage.waitForFunction(() =>
             document.querySelector('#rollingLyrics').textContent.includes('First'),
         );
@@ -963,8 +1008,8 @@ stage: try {
     await touch.locator('#search').fill(replay ? 'Edited fixture' : 'Microphone');
     await touch.locator('#search').press('Enter');
     await touch.getByText(song.title, { exact: true }).filter({ visible: true }).first().click();
-    await touch.locator('#detailReserve').click();
-    await touch.locator('#actionConfirmYes').click();
+    await touch.locator('[data-do=reserve][data-value=regular]').click();
+    await touch.locator('[data-do=apply]').click();
     if (stageCheck) {
         await page.waitForSelector('#lineupCard');
         await page.evaluate(() => window.rejectStandby(new Error('delayed standby error')));
@@ -999,11 +1044,11 @@ stage: try {
         assert.ok(!(await page.isVisible('#lineupCard')));
         assert.ok(!(await page.isVisible('#rollingLyrics')));
         await page.waitForFunction(() => !document.querySelector('#media').paused);
-        await touch.click('#roomBar [data-view=remote]');
-        await touch.click('.remote-play');
+        await touch.click('#roomBar [data-do=remote]');
+        await touch.click('[data-do=command][data-value=pause]');
         await page.waitForSelector('#stageControlNotice.compact-pause', { timeout: 4000 });
         assert.ok(await page.locator('#media').evaluate((el) => el.paused));
-        await touch.click('.remote-play');
+        await touch.click('[data-do=command][data-value=pause]');
         await page.waitForFunction(() => !document.querySelector('#media').paused);
         await page.waitForFunction(
             () => {

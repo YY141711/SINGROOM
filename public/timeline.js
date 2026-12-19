@@ -970,10 +970,16 @@ function adjacentIndex(kind, direction) {
     }
     return target;
 }
-export function jumpToTimelineItem(kind, direction) {
+export function findTimelineLyrics(query) {
+    const needle = query.trim().normalize('NFKC').toLowerCase();
+    return cues.map((cue,index) => ({ index, start:cue.start, text:cue.text || '' }))
+        .filter(item => item.text && item.text.normalize('NFKC').toLowerCase().includes(needle))
+        .sort((a,b) => a.start - b.start);
+}
+export function jumpToTimelineItem(kind, direction, index) {
     const items = kind === 'note' ? notes : cues;
-    const target = adjacentIndex(kind, direction);
-    if (target < 0) return;
+    const target = index ?? adjacentIndex(kind, direction);
+    if (!items[target]) return;
     multi = [];
     choose(kind, target);
     seek(items[target].start);
@@ -1002,6 +1008,11 @@ function updateHistory() {
     }
     $('timelineUndo').disabled = !history.undoStack.length;
     $('timelineRedo').disabled = !history.redoStack.length;
+    const assigned = new Set(multi.map(x => itemPart((x.kind === 'cue' ? cues : notes)[x.index] || {})));
+    for (const b of dialog.querySelectorAll?.('[data-part-choice]') || []) {
+        b.disabled = !multi.length;
+        b.setAttribute('aria-pressed', String(assigned.size === 1 && assigned.has(b.dataset.partChoice)));
+    }
     $('timelineSelection').textContent = multi.length
         ? multi.length + uiText('timeline.6fa55bdc4aa9')
         : '';

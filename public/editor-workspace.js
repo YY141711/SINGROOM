@@ -1,9 +1,10 @@
 import { t as uiText } from './i18n.js';
+import './people-pickers.js';
 import { setupTimelinePanes } from './timeline-panes.js';
 // SPDX-License-Identifier: GPL-3.0-only
 // Rearrange existing nodes: IDs, event handlers, drafts and undo ownership stay intact.
 import { change, db, toast } from './shared.js';
-import { bindTimelineTransport, jumpToTimelineItem } from './timeline.js';
+import { bindTimelineTransport, jumpToTimelineItem, findTimelineLyrics } from './timeline.js';
 const $ = (id) => document.getElementById(id);
 const make = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -13,36 +14,30 @@ const make = (tag, cls, text) => {
 };
 const root = $('timelineDialog'),
     toolbar = root.querySelector('.timeline-tools');
-function placeToolMenu(details) {
-    if (!details.open || !root.open) return;
-    const anchor = details.querySelector('summary').getBoundingClientRect();
-    const body = details.querySelector('.editor-menu-body');
-    const top = anchor.bottom + 4;
-    body.style.top = top + 'px';
-    body.style.maxHeight = Math.max(0, innerHeight - top - 8) + 'px';
-    body.style.left = Math.max(8, Math.min(anchor.left, innerWidth - body.offsetWidth - 8)) + 'px';
-}
-window.addEventListener('resize', () => {
-    for (const menu of toolbar.querySelectorAll('.editor-tool-menu[open]')) placeToolMenu(menu);
-});
+// Tool groups stay visible during playback. Moving the original controls preserves
+// import transactions, selection, undo and the single media clock.
+const shelf = make('section', 'cut-tools');
+const strip = make('div', 'cut-tabs');
+shelf.append(strip);
+root.append(shelf);
+strip.setAttribute('aria-label', uiText('desk.tools'));
 const menu = (title, nodes) => {
-    const details = make('details', 'editor-tool-menu'),
-        summary = make('summary', '', title),
-        body = make('div', 'editor-menu-body');
-    details.append(summary, body);
-    for (const node of nodes) if (node) body.append(node);
-    toolbar.append(details);
-    details.addEventListener('toggle', () => {
-        placeToolMenu(details);
-        if (details.open)
-            for (const other of toolbar.querySelectorAll('.editor-tool-menu'))
-                if (other !== details) other.open = false;
-    });
-    body.addEventListener('click', (e) => {
-        if (e.target.closest('button') && !e.target.closest('#timelineImportOptions'))
-            details.open = false;
-    });
-    return details;
+    const tab = make('button', '', title);
+    const panel = make('div', 'cut-panel');
+    tab.type = 'button';
+    panel.id = 'cut-tools-' + strip.childElementCount;
+    tab.setAttribute('aria-controls', panel.id);
+    strip.append(tab);
+    shelf.append(panel);
+    for (const node of nodes) if (node) panel.append(node);
+    tab.onclick = () => {
+        for (const b of strip.children) {
+            b.setAttribute('aria-pressed', String(b === tab));
+            $(b.getAttribute('aria-controls')).hidden = b !== tab;
+        }
+    };
+    panel.hidden = true;
+    return panel;
 };
 menu(uiText('editor-workspace.36f1fdb2a7fb'), [
     $('timelineImport'),
@@ -61,7 +56,7 @@ const viewMenu = menu(uiText('editor-workspace.17efc6654ed2'), [
     $('timelineFollow').closest('label'),
 ]);
 const operationMenu = menu(uiText('editor-workspace.ed31fbb483ee'), []);
-operationMenu.querySelector('.editor-menu-body').append($('timelineWheel').closest('label'));
+operationMenu.append($('timelineWheel').closest('label'));
 menu(uiText('editor-workspace.1fbb55c11dfd'), [root.querySelector('.timeline-source-selectors')]);
 const pending = make('section', 'editor-import-tray');
 pending.setAttribute('aria-label', uiText('editor-workspace.4c8674270566'));
@@ -74,20 +69,6 @@ for (const id of [
     pending.append($(id));
 toolbar.after(pending);
 root.querySelector('.timeline-actions').remove();
-
-document.addEventListener('pointerdown', (e) => {
-    for (const node of toolbar.querySelectorAll('.editor-tool-menu[open]'))
-        if (!node.contains(e.target)) node.open = false;
-});
-toolbar.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && e.target.closest('.editor-tool-menu[open]')) {
-        e.preventDefault();
-        e.stopPropagation();
-        const menu = e.target.closest('details');
-        menu.open = false;
-        menu.querySelector('summary').focus();
-    }
-});
 
 const top = root.querySelector('.timeline-editor-top'),
     inspector = make('section', 'editor-inspector');
@@ -288,7 +269,7 @@ unified.type = 'checkbox';
 unified.id = 'timelineUnified';
 unifyLabel.append(unified, document.createTextNode(uiText('editor-workspace.d6705836706b')));
 unifyLabel.dataset.transient = '';
-operationMenu.querySelector('.editor-menu-body').append(unifyLabel);
+operationMenu.append(unifyLabel);
 unified.checked = db.settings.editorUnified === true;
 const setPaneRatio = setupTimelinePanes({
     svg: $('timelineSvg'),
@@ -316,9 +297,158 @@ for (const [mode, ratio] of [
         }
         setPaneRatio(ratio);
     };
-    viewMenu.querySelector('.editor-menu-body').append(preset);
+    viewMenu.append(preset);
 }
 
 new MutationObserver(() => {
     if (root.open) $('timelineMainPreview').checked = db.settings.editorMainPreview === true;
 }).observe(root, { attributes: true, attributeFilter: ['open'] });
+
+// The transport stays with the tracks. The monitor and selection share the right dock.
+const left = root.querySelector('.timeline-left');
+const dock = make('aside','cut-dock');
+top.replaceWith(shelf);
+dock.append(preview, inspector);
+left.after(dock);
+shelf.after($('timelineTransportSlot'));
+strip.firstElementChild.click();
+const partField = $('timelinePart');
+const partChoices = make('div','part-choices');
+partChoices.setAttribute('role','group');
+partChoices.setAttribute('aria-label',partField.parentElement.firstChild.textContent.trim());
+partField.hidden = true;
+partField.parentElement.after(partChoices);
+for (const option of partField.options) {
+    const choice = make('button','',option.textContent.trim());
+    choice.type='button';
+    choice.dataset.partChoice = option.value;
+    choice.onclick = () => {
+        partField.value=option.value;
+        partField.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    partChoices.append(choice);
+}
+
+// Metadata flows from naming to credits. Keep the real inputs, file handles and
+// validation under the original form, including the three person lookup bindings.
+const titles = make('section','song-names');
+const credits = make('section','song-credits');
+const basic = groups[0];
+const oldGrids = basic.querySelectorAll(':scope > .form-grid');
+for (const key of ['title','titleReading','artist','artistReading'])
+    titles.append(form.elements.namedItem(key).closest('label'));
+titles.append($('makeReadings'));
+for (const key of ['lyricist','composer','year'])
+    credits.append(form.elements.namedItem(key).closest('label'));
+basic.append(titles,credits);
+for (const grid of oldGrids) if (!grid.childElementCount) grid.remove();
+songHead.insertBefore(previewButton,save);
+const sectionTitle = make('strong','section-title');
+nav.before(sectionTitle);
+const manage = $('editMaintenance');
+form.append(manage);
+manage.classList.add('song-management');
+const updateTitle = () => {
+    sectionTitle.textContent = form.elements.namedItem('title').value.trim() || uiText('editor.untitled');
+};
+form.addEventListener('input',updateTitle);
+new MutationObserver(updateTitle).observe($('addDialog'), {attributes:true,attributeFilter:['open']});
+
+// Search in the active draft. A result is valid until the next timeline change.
+const findPanel = menu(uiText('desk.locate'), []);
+const lineInput = make('input','find-line');
+lineInput.type='search';
+lineInput.placeholder=uiText('desk.lyricSearch');
+lineInput.setAttribute('aria-label',lineInput.placeholder);
+const lineCount=make('span','');
+const lineList=make('div','line-list');
+findPanel.append(lineInput,lineCount,lineList);
+function showMatches() {
+    if (findPanel.hidden || !root.open) return;
+    const found = findTimelineLyrics(lineInput.value);
+    lineCount.textContent = found.length+' '+uiText('desk.lines');
+    lineList.replaceChildren(...found.map(item => {
+        const b=make('button','',time(item.start)+'   '+item.text);
+        b.type='button';
+        b.onclick=()=>jumpToTimelineItem('cue',0,item.index);
+        return b;
+    }));
+}
+lineInput.oninput=showMatches;
+lineInput.onkeydown=e=>{
+    if (e.key==='Enter' && !e.isComposing) {
+        e.preventDefault();
+        lineList.firstElementChild?.click();
+    }
+};
+strip.lastElementChild.addEventListener('click',()=>{
+    showMatches();
+    lineInput.focus();
+});
+root.addEventListener('timelinechange',showMatches);
+root.addEventListener('close',()=>{
+    strip.firstElementChild.click();
+    lineInput.value='';
+    lineList.replaceChildren();
+});
+
+// Fixed, short source choices need no dropdown. The existing field owns the value.
+for (const id of ['sourceType','visualType','vocalSourceType','lyricProvider']) {
+    const field=$(id);
+    if (!field || !field.options.length || field.options.length>5) continue;
+    const label=field.closest('label');
+    if (!label) continue;
+    if (field.options.length===1) {
+        label.hidden=true;
+        continue;
+    }
+    const bar=make('div','source-choices');
+    bar.setAttribute('role','group');
+    bar.setAttribute('aria-label',label.firstChild.textContent.trim());
+    label.after(bar);
+    field.hidden=true;
+    const sync=()=>{
+        for (const item of bar.children) {
+            item.setAttribute('aria-pressed',String(item.value===field.value));
+            item.disabled=field.disabled || field.options[item.dataset.option].disabled;
+        }
+    };
+    for (const option of field.options) {
+        const item=make('button','',option.textContent.trim());
+        item.type='button';
+        item.value=option.value;
+        item.dataset.option=option.index;
+        item.onclick=()=>{
+            if (field.value===item.value) return;
+            field.value=item.value;
+            field.dispatchEvent(new Event('change',{bubbles:true}));
+        };
+        bar.append(item);
+    }
+    field.addEventListener('change',sync);
+    new MutationObserver(sync).observe($('addDialog'),{attributes:true,attributeFilter:['open']});
+    sync();
+}
+for (const role of ['artist','lyricist','composer']) {
+    const field=form.elements.namedItem(role);
+    const picker=field.nextElementSibling;
+    if (!picker?.querySelector('select')) continue;
+    const wrapper=make('div','name-lookup');
+    const toggle=make('button','',uiText('desk.lookup'));
+    toggle.type='button';
+    wrapper.dataset.transient='';
+    const row=make('div','credit-field');
+    const label=field.closest('label');
+    label.before(row);
+    row.append(label,wrapper);
+    wrapper.append(toggle,picker);
+    const expand=open=>{
+        picker.hidden=!open;
+        toggle.setAttribute('aria-expanded',String(open));
+        if (open) picker.querySelector('input').focus();
+    };
+    toggle.onclick=()=>expand(picker.hidden);
+    picker.querySelector('select').addEventListener('change',()=>{expand(false);field.focus();});
+    $('addDialog').addEventListener('close',()=>expand(false));
+    expand(false);
+}

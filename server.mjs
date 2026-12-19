@@ -513,6 +513,7 @@ const server = http.createServer(async (req, res) => {
         if (rel === '/api/languages' && req.method === 'GET')
             return send(res, 200, { items: languages(root) });
         if (rel === '/') rel = '/index.html';
+        if (rel === '/index.html' && u.searchParams.get('touch') === '1') rel = '/desk.html';
         const base =
             rel.startsWith('/media/') ||
             rel.startsWith('/backgrounds/') ||
@@ -525,7 +526,7 @@ const server = http.createServer(async (req, res) => {
             return send(res, 404, { error: 'Not found' });
         if (!fs.realpathSync(file).startsWith(fs.realpathSync(base) + path.sep))
             return send(res, 403, { error: 'Forbidden' });
-        if (rel === '/index.html') {
+        if (rel === '/index.html' || rel === '/desk.html') {
             const locale = localeFor(root, readLibrary(db).settings?.language);
             const html = renderStaticHtml(
                 fs.readFileSync(file, 'utf8'),

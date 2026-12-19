@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { $, db, channel, reload, toast } from './shared.js';
+import { language, t } from './i18n.js';
+import { esc, normalize, effectiveCues } from './model.js';
+import { allGenres, genreOf, knownTags, songsForArtist, personKey } from './catalog.js';
+import { keyValue } from './room-model.js';
+import { rankedSongs } from './ranking-model.js';
+import { keyboardCells, modifyKana } from './search-keyboard-model.js';
+import { guideAvailability } from './guide-model.js';
+import { layout, searchRows, recentSongs, nextLetters } from './desk-model.js';
+
+document.documentElement.lang = language;
+const page = $('page');
+const modal = $('confirm');
+const button = (action, label, value = '', cls = '') =>
+    `<button type="button" class="${cls}" data-do="${action}" data-value="${esc(value)}">${label}</button>`;
+const tool = (name, label, id = '') =>
+    `<a href="/?touch=classic&tool=${name}&song=${encodeURIComponent(id)}">${label}</a>`;
+const send = (cmd, value) => channel.postMessage({ type: 'command', cmd, value });
+const song = id => db.songs.find(s => s.id === id);
+const duration = seconds => Number(seconds) > 0
+    ? Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0') : '0:00';
+const stack = [];
+let screen = { name:'home', tab:null };
+let room = { queue:[], phase:'idle' };
+let pending = null;
+let composing = false;
+let queueSignature;
+let sizing;
+const text = (id, value) => {
+    if ($(id) && $(id).textContent !== String(value)) $(id).textContent = value;
+};
+function remember() {
+    screen.scroll = $('rows')?.scrollTop || 0;
+    screen.focus = [...page.querySelectorAll('button,a')].indexOf(document.activeElement);
+}
+function go(next, root = false) {
+    remember();
+    if (root) stack.length = 0;
+    else stack.push(screen);
+    screen = next;
+    render();
+}
+function back() {
+    screen = stack.pop() || { name:'home',tab:null };
+    render();
+}
+function heading(label, extra = '') {
+    return `<div class="heading">${button('back',t('desk.back'))}<h1>${label}</h1>${extra}</div>`;
+}
+function rows(items, mode = '') {
+    if (!items.length) return `<div class="empty">${db.songs.length ? t('desk.no.matching.songs') : t('desk.no.songs.yet')}
+        ${screen.name === 'search' ? button('clear',t('desk.reset.filters')) : ''}
+        ${!db.songs.length ? tool('add',t('desk.add.song')) : ''}</div>`;
+    return items.map((s,i) => {
+        if (mode === 'artist') return button('artist',`<strong>${esc(s.name)}</strong>
+            <small>${esc(s.reading)}</small><span>${s.count} ${t('desk.trackCount')}</span>`,s.key,'record');
+        const rank = mode === 'popular' ? `<em>${String(i+1).padStart(2,'0')}</em>` : '';
+        return button('song',`${rank}<strong>${esc(s.title)}</strong>
+            <small>${esc(s.artist || t('desk.unknown.artist'))}</small>
+            <span>${s.duration ? duration(s.duration) : ''}</span>`,s.id,'record');
+    }).join('');
+}
+function home() {
+    if (!screen.tab) screen.tab=rankedSongs(db).length?'popular':'new';
+    const tabs = [['popular',t('desk.most.sung')],['recent',t('desk.history')],['new',t('desk.new')]];
+    const tab = screen.tab || 'popular';
+    const list = tab === 'popular' ? rankedSongs(db).map(x=>x.song)
+        : tab === 'recent' ? recentSongs(db) : searchRows(db,{query:'',order:'new'});
+    page.innerHTML = `<section class="home">
+        <div class="choices">
+            <h1>${t('desk.find.a.song')}</h1>
+            <div class="pair">
+                ${button('search',t('desk.title'),'title','large')}
+                ${button('search',t('desk.artist'),'artist','large')}
+            </div>
+            ${button('search',t('desk.keyword.search'),'all','wide')}
+            <p>${t('desk.search.titles.artists.writing.credits.and.tags')}</p>
+            <div class="pair">
+                ${button('genres',t('desk.genre'))}
+                ${button('tags',t('desk.tags'))}
+            </div>
+            ${button('history',t('desk.full.history'))}
+        </div>
+        <section class="browse">
+            <div class="tabs">${tabs.map(([key,label])=>button('tab',label,key,tab===key?'active':'')).join('')}</div>
+            <div id="rows">${list.length ? rows(list,tab) : `<div class="empty">${t('desk.no.songs.sung.yet')}${button('tab',t('desk.browse.new.songs'),'new')}</div>`}</div>
+        </section></section>`;
+    page.querySelector('[data-value="title"]').id='songSearchMode';
+    page.querySelector('[data-value="artist"]').id='artistSearchMode';
+}
+function keyboard() {
+    const cells = keyboardCells(!screen.latin);
+    $('keys').innerHTML = cells.filter(c=>c.label).map(c=>{
+        const label = c.span ? t('keypad.'+(c.action==='mode' && screen.latin?'kana':c.action)) : esc(c.label);
+        return `<button data-do="key" data-value="${esc(c.action || c.char)}"
+            class="${c.action==='search'?'primary':c.span || c.row===6 || c.action?'modifier':''}"
+            style="grid-area:${c.row}/${c.col}/span ${c.height||1}/span ${c.span||1}">${label}</button>`;
+    }).join('');
+}
+function sizeFinder() {
+    if (!$('finder')) return;
+    const finder = $('finder');
+    const mode = layout(finder.clientWidth, finder.clientHeight);
+    finder.dataset.layout = mode;
+    $('search').inputMode = mode === 'native' ? 'search' : 'none';
+    $('keys').hidden = mode === 'native';
+    $('side').hidden = mode === 'keys';
+    $('runSearch').hidden = mode === 'split';
+}
+function results() {
+    const list = searchRows(db,screen);
+    const browsing = !screen.query.trim() && !screen.genre && !screen.tag && !screen.done;
+    const ranked = browsing ? rankedSongs(db).map(x=>x.song) : [];
+    const subset = browsing ? (ranked.length ? ranked : searchRows(db,{query:'',order:'new'})).slice(0,4) : list;
+    const title = browsing ? (ranked.length ? t('desk.most.sung') : t('desk.new')) : t('desk.results')+' '+list.length;
+    text('count',title);
+    text('runSearch',t('desk.search')+' '+list.length);
+    $('rows').innerHTML = rows(subset,!browsing && screen.field==='artist'?'artist':'');
+    if (!$('keys')) return;
+    const next = nextLetters(list,screen.query,screen.field);
+    for (const b of $('keys').children) {
+        b.classList.toggle('likely',next.has(normalize(b.dataset.value)));
+        if (b.dataset.value==='search') b.textContent = t('desk.search')+' '+list.length;
+    }
+}
+function search() {
+    const label = {title:t('desk.song.title'),artist:t('desk.artist.name'),all:t('desk.keyword.search')}[screen.field];
+    const filter = button('filter',esc(screen.genre || screen.tag || t('desk.filter')));
+    if (screen.done) {
+        page.innerHTML = heading(esc(screen.query || screen.genre || screen.tag || label),filter) +
+            `<div class="heading"><b id="count"></b>${screen.field==='artist'?'':`<select id="sort" aria-label="${t('desk.sort')}">
+            <option value="kana">${t('desk.a.z')}</option><option value="popular">${t('desk.popular')}</option>
+            <option value="new">${t('desk.newest')}</option></select>`}</div><div id="rows"></div>`;
+        if ($('sort')) {
+            $('sort').value=screen.order;
+            $('sort').onchange = e=>{screen.order=e.target.value;results();};
+        }
+    } else {
+        page.innerHTML = `<div class="entry">${button('back',t('desk.back'))}
+            <input id="search" type="search" enterkeyhint="search" placeholder="${label}" aria-label="${label}" value="${esc(screen.query)}">
+            ${filter}<button id="runSearch" class="primary" data-do="submit"></button></div>
+            <div id="finder"><div id="keys"></div><section id="side"><h2 id="count"></h2><div id="rows"></div></section></div>`;
+        keyboard();
+        sizing = new ResizeObserver(sizeFinder);
+        sizing.observe($('finder'));
+        sizeFinder();
+        const input=$('search');
+        input.oncompositionstart=()=>composing=true;
+        input.oncompositionend=()=>composing=false;
+        input.oninput=()=>{screen.query=input.value;results();};
+        input.onkeydown=e=>{
+            if (e.key==='Enter' && !e.isComposing && !composing) submit();
+        };
+        input.focus();
+        input.setSelectionRange(input.value.length,input.value.length);
+    }
+    results();
+}
+function submit() {
+    if (screen.done || composing) return;
+    go({...screen,done:true,scroll:0,focus:-1});
+}
+function key(value) {
+    const input=$('search');
+    if (value==='search') return submit();
+    if (value==='mode') {
+        screen.latin=!screen.latin;
+        keyboard();
+    } else if (value==='clear') input.value='';
+    else {
+        const a=input.selectionStart, b=input.selectionEnd;
+        const before=input.value.slice(0,a);
+        const changed=value==='back' ? (a===b?[...before].slice(0,-1).join(''):before) :
+            ['voiced','semi'].includes(value) ? modifyKana(before,value) : before+value;
+        input.value=changed+input.value.slice(b);
+        input.setSelectionRange(changed.length, changed.length);
+    }
+    screen.query=input.value;
+    results();
+}
+function dialog(title, body, label, apply) {
+    modal.innerHTML = '<h2>'+title+'</h2>'+body+'<div class="actions">'+button('cancel',t('desk.back'))+
+        (apply ? button('apply',label,'','primary') : '')+'</div>';
+    pending=apply;
+    modal.showModal();
+}
+const signed = n => n>0?'+'+n:String(n||0);
+const tags = () => knownTags(db.songs).map(x=>x.name);
+function options(items,value) {
+    return '<option value="">'+t('desk.all')+'</option>'+items.map(x=>
+        '<option '+(x===value?'selected':'')+'>'+esc(x)+'</option>').join('');
+}
+function detail() {
+    const s=song(screen.id);
+    if (!s) return back();
+    const guide=s.guideVocal?.url;
+    page.innerHTML=heading(duration(s.duration),tool('song',t('desk.preview.edit'),s.id)+tool('edit',t('desk.edit'),s.id))+
+        `<section class="detail"><div class="meta"><small>${esc(genreOf(s))}</small>
+        <h1>${esc(s.title)}</h1>${s.artist?button('artist',esc(s.artist),personKey(s.artist)):''}
+        <p>${esc([s.lyricist,s.composer,s.year].filter(Boolean).join(' / '))}</p>
+        ${effectiveCues(s).length?button('lyrics',t('desk.lyrics'),s.id):''}</div>
+        <div class="reserve"><h2>${t('desk.key')}</h2>
+        <div class="tabs">${button('pitch','−','-1')}<b id="pitch">${signed(screen.pitch)}</b>
+        ${button('pitch','+','1')}${button('pitch',t('desk.original'),'0')}</div>
+        ${guide?'<h2>'+t('desk.guide.vocal')+'</h2><div class="tabs">'+
+        [t('desk.off'),t('desk.low'),t('desk.high')].map((v,i)=>button('guide',v,i,screen.level===i?'active':'')).join('')+'</div>':''}
+        ${button('reserve',t('desk.add.to.queue'),'regular','primary')}
+        <div class="tabs">${button('reserve',t('desk.sing.next'),'first')}${button('reserve',t('desk.original.key'),'original')}</div>
+        </div></section>`;
+}
+function reserve(mode) {
+    const s=song(screen.id);
+    if (!s) return;
+    const key=mode==='original'?0:screen.pitch;
+    const guideLevel=[0,.18,.65][screen.level];
+    const users=db.users?.length?db.users:[{id:'guest',name:t('desk.guest')}];
+    dialog(mode==='first'?t('desk.sing.next'):t('desk.check.reservation'),
+        `<strong>${esc(s.title)}</strong><p>${esc(s.artist)} / ${t('desk.key')} ${signed(key)}</p>
+        <label>${t('desk.singer')}<select id="singer">${users.map(u=>`<option value="${esc(u.id)}" ${u.id==='guest'?'selected':''}>${esc(u.name)}</option>`).join('')}</select></label>`,
+        t('desk.reserve'),()=>{
+            send('queue',{songId:s.id,userId:$('singer').value,priority:mode==='first',key,guide:!!guideLevel,guideLevel});
+            toast(t('desk.reservation.request.sent'),false);
+            back();
+        });
+}
+function queue() {
+    const items=room.queue;
+    queueSignature=JSON.stringify(items);
+    page.innerHTML=heading(t('desk.queue'))+'<div id="rows">'+(items.map((q,i)=>
+        `<div class="queued"><strong>${i+1}. ${esc(song(q.songId)?.title)}　${signed(q.key)}</strong>
+        ${i?button('up',t('desk.up'),q.id):''}${i+1<items.length?button('down',t('desk.down'),q.id):''}
+        ${button('remove',t('desk.remove'),q.id)}</div>`).join('')||'<div class="empty">'+t('desk.queue.is.empty')+'</div>')+'</div>';
+}
+function changeQueue(action,id) {
+    const i=room.queue.findIndex(q=>q.id===id);
+    const delta=action==='up'?-1:1;
+    const item=room.queue[i], neighborId=room.queue[i+delta]?.id;
+    const remove=action==='remove';
+    if (!item || (!remove && !neighborId)) return;
+    dialog(remove?t('desk.remove.from.queue'):t('desk.swap.positions'),esc(song(item.songId)?.title),t('desk.confirm'),()=>{
+        if (room.queue[i]?.id!==id || (!remove && room.queue[i+delta]?.id!==neighborId))
+            return toast(t('touch.queueChanged'),false);
+        if (remove) send('remove',id);
+        else send('moveQueue',{id,delta,neighborId,songId:item.songId});
+    });
+}
+const mixers={key:t('desk.key'),tempo:t('desk.tempo'),audio:t('desk.music'),mic:t('desk.mic'),echo:t('desk.echo'),guide:t('desk.guide.vocal'),melody:t('desk.guide.melody')};
+function remote() {
+    page.innerHTML=heading(t('desk.remote'),tool('remote',t('desk.fine.tuning')))+
+        `<section class="remote"><div class="mix">${Object.entries(mixers).map(([k,label])=>
+            `<div><label for="out-${k}">${label}</label>${button('minus','−',k)}
+            <output id="out-${k}"></output>${button('plus','+',k)}</div>`).join('')}</div>
+        <section class="deck"><strong id="playing"></strong>
+        <div class="tabs">${button('command','−10 '+t('desk.s'),'rewind')}${button('command','+10 '+t('desk.s'),'forward')}</div>
+        ${button('command',t('desk.play.pause'),'pause','primary')}
+        <div class="pair">${button('confirm',t('desk.restart'),'restart')}${button('lyrics',t('desk.lyrics'))}
+        ${button('confirm',t('desk.stop'),'stop','danger')}${button('confirm',t('desk.skip'),'next')}</div>
+        <div class="tabs">${button('output',t('desk.speakers'),'speakers')}${button('output',t('desk.headphones'),'headphones')}</div>
+        </section></section>`;
+}
+function sync() {
+    const now=song(room.songId);
+    text('current',now?.title||t('desk.idle'));
+    text('clock',duration(room.time));
+    text('next',song(room.queue[0]?.songId)?.title||t('desk.no.reservations'));
+    if (screen.name==='queue' && queueSignature!==JSON.stringify(room.queue)) queue();
+    if (screen.name!=='remote') return;
+    text('playing',now?.title||t('desk.idle'));
+    const available=guideAvailability(now,room.phase);
+    for (const k of Object.keys(mixers)) {
+        const off=k==='guide'?!available.vocal:k==='melody'?!available.melody:false;
+        text('out-'+k,off?'—':k==='key'?signed(room.key):Math.round((room.mix?.[k]||0)*100)+'%');
+        for (const b of page.querySelectorAll('.mix [data-value="'+k+'"]')) b.disabled=off;
+    }
+    for (const b of page.querySelectorAll('[data-do=output]'))
+        b.classList.toggle('active',b.dataset.value===(room.playbackEnvironment||'speakers'));
+}
+function render() {
+    sizing?.disconnect();
+    composing=false;
+    const name=screen.name;
+    page.dataset.screen=name;
+    page.scrollTop=0;
+    for (const b of $('roomBar').querySelectorAll('button'))
+        b.classList.toggle('active',b.dataset.do===(['remote','queue'].includes(name)?name:'home'));
+    if (name==='home') home();
+    else if (name==='search') search();
+    else if (name==='song') detail();
+    else if (name==='remote') remote();
+    else if (name==='queue') queue();
+    else if (name==='artist') {
+        const songs=songsForArtist(searchRows(db,{...screen,field:'all',query:''}),screen.id);
+        page.innerHTML=heading(esc(songs[0]?.artist||t('desk.artist')))+'<div id="rows">'+rows(songs)+'</div>';
+    } else {
+        const genres=name==='genres';
+        const values=genres?allGenres(db):tags();
+        page.innerHTML=heading(genres?t('desk.genre'):t('desk.tags'))+'<div class="facets">'+
+            (values.map(v=>button(genres?'genre':'tag',esc(v),v)).join('')||t('desk.no.tags.yet'))+'</div>';
+    }
+    if ($('rows')) $('rows').scrollTop=screen.scroll||0;
+    page.querySelectorAll('button,a')[screen.focus]?.focus({preventScroll:true});
+    sync();
+}
+function browse(field='all') {
+    return {name:'search',field,query:'',order:'kana',latin:language!=='ja'};
+}
+document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-do]');
+    if (!b) return;
+    const {do:action,value:v}=b.dataset;
+    switch (action) {
+        case 'home': return go({name:'home',tab:null},true);
+        case 'back': return back();
+        case 'queue': case 'remote': case 'genres': case 'tags':
+            if (screen.name!==action) go({name:action});
+            break;
+        case 'more': return dialog(t('desk.manage'),'<div class="tools">'+tool('add',t('desk.add.song'))+
+            tool('settings',t('desk.studio.settings'))+tool('classic',t('desk.classic.controls'))+'</div>');
+        case 'history': return location.assign('/?touch=classic&tool=history');
+        case 'tab': screen.tab=v; home(); break;
+        case 'search': return go(browse(v));
+        case 'genre': case 'tag': return go({...browse(),[action]:v,done:true});
+        case 'artist': return go({name:'artist',id:v,
+            genre:screen.genre,tag:screen.tag});
+        case 'song': return go({name:'song',id:v,pitch:0,level:1});
+        case 'key': return key(v);
+        case 'submit': return submit();
+        case 'clear': screen=browse(screen.field);return render();
+        case 'filter': return dialog(t('desk.filter'),
+            '<label>'+t('desk.genre')+'<select id="genre">'+options(allGenres(db),screen.genre)+'</select></label>'+
+            '<label>'+t('desk.tags')+'<select id="tag">'+options(tags(),screen.tag)+'</select></label>',t('desk.apply'),()=>{
+                screen.genre=$('genre').value;screen.tag=$('tag').value;screen.scroll=0;render();
+            });
+        case 'pitch': screen.pitch=+v?keyValue(screen.pitch+Number(v)):0;text('pitch',signed(screen.pitch));break;
+        case 'guide': screen.level=Number(v);detail();break;
+        case 'reserve':return reserve(v);
+        case 'cancel':modal.close();pending=null;break;
+        case 'apply': {
+            const fn=pending; pending=null; modal.close();fn?.();break;
+        }
+        case 'lyrics': {
+            const s=song(v||room.songId);
+            if (!s) return toast(t('desk.idle'),false);
+            return dialog(esc(s.title),'<div class="lyrics">'+
+                esc(effectiveCues(s).map(c=>c.text).join('\n')||s.lyricText||t('desk.no.lyrics.yet'))+'</div>');
+        }
+        case 'up':case 'down':case 'remove':return changeQueue(action,v);
+        case 'output':return send('playbackEnvironment',v);
+        case 'minus':case 'plus': {
+            const up=action==='plus';
+            if (v==='key') return send(up?'keyUp':'keyDown');
+            return send('mix',{kind:v,value:Math.round(((room.mix?.[v]??1)+(up ? .05:-.05))*100)/100});
+        }
+        case 'command':return send(v);
+        case 'confirm':return dialog(b.textContent,esc(song(room.songId)?.title),t('desk.confirm'),()=>send(v));
+    }
+});
+modal.oncancel=()=>pending=null;
+document.addEventListener('keydown',e=>{
+    if (e.key==='Escape' && !modal.open && !e.isComposing && !e.target.matches('input,select')) back();
+});
+$('roomBar').innerHTML='<strong>SING<span>ROOM</span></strong>'+button('home',t('desk.songs'))+
+    button('queue',t('desk.queue'))+button('remote',t('desk.remote'))+tool('scoring',t('desk.scoring'))+
+    tool('users',t('desk.users'))+button('more',t('desk.manage'));
+$('session').innerHTML=button('remote','<small>'+t('desk.now')+'</small><b id="current"></b><time id="clock"></time>')+
+    button('queue','<small>'+t('desk.next')+'</small><b id="next"></b>');
+channel.onmessage=async ({data:d})=>{
+    if (d.type==='state') {
+        room=d.state;
+        sync();
+    } else if (d.type==='refresh') {
+        try {
+            await reload();
+            if (language!==(db.settings.language||'ja')) return location.reload();
+            if (screen.name==='search') results();
+            else if (!modal.open && screen.name!=='remote') render();
+        } catch (err) {toast(err.message,false);}
+    }
+};
+render();
+channel.postMessage({type:'hello'});
