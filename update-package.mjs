@@ -69,7 +69,7 @@ export async function hashFile(file) {
 export async function extractZip(
     file,
     stage,
-    { onProgress = () => {}, maxBytes = MAX_EXPANDED } = {},
+    { onProgress = () => {}, maxBytes = MAX_EXPANDED, accept = () => true } = {},
 ) {
     if (fs.existsSync(stage)) throw Error('展開先は新しいフォルダにしてください');
     fs.mkdirSync(stage, { recursive: true });
@@ -93,6 +93,7 @@ export async function extractZip(
                     const rel = safeRelative(entry.fileName),
                         key = rel.toLowerCase(),
                         mode = entry.externalFileAttributes >>> 16;
+                    if (!accept(rel)) throw Error('ZIPにこの処理で使用できないファイルがあります');
                     if (++count > MAX_FILES || (expanded += entry.uncompressedSize) > maxBytes)
                         throw Error('ZIPの展開サイズまたはファイル数が上限を超えています');
                     if (names.has(key)) throw Error('ZIPに重複するファイル名があります');

@@ -43,7 +43,7 @@ export function sourceFiles(root = ROOT) {
                     jsonFiles.has(e.name)),
         )
         .map((e) => e.name);
-    for (const dir of ['public', 'alignment', 'scripts', 'tests', 'docs', '.github'])
+    for (const dir of ['public', 'alignment', 'scripts', 'tests', 'docs', 'packaging', '.github'])
         if (fs.existsSync(path.join(root, dir)))
             for (const f of walk(path.join(root, dir))) {
                 const rel = path.relative(root, f).replaceAll('\\', '/');
@@ -62,6 +62,8 @@ export function sourceFiles(root = ROOT) {
                         '.yml',
                         '.md',
                         '.ps1',
+                        '.cs',
+                        '.iss',
                     ].includes(ext)
                 )
                     throw Error('Unexpected source asset: ' + rel);

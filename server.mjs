@@ -12,7 +12,7 @@ import { validateOkm, splitKaraoke, joinKaraoke } from './public/karaoke-data.js
 import { toggleFavorite } from './public/users-model.js';
 import { systemRoute, systemBusy } from './system-service.mjs';
 import { createAiScoringService } from './ai-scoring-service.mjs';
-import { updateRoute, updateBusy, watchUpdateCompletion } from './update-service.mjs';
+import { updateRoute, updateBusy, watchUpdateCompletion, startScheduledUpdateChecks } from './update-service.mjs';
 import { cleanupTemporary } from './cache-service.mjs';
 import { roomService, addresses, localRequest, currentRoomState } from './room-service.mjs';
 import { allGenres, GENRES, rememberTags, parseTags } from './public/catalog.js';
@@ -33,7 +33,8 @@ const root = path.dirname(fileURLToPath(import.meta.url)),
     db = process.env.SINGROOM_DATA_FILE || path.join(userRoot, 'data/library.json'),
     port = Number(process.env.SINGROOM_PORT) || 18765;
 // Test/development servers must not remove a user's temporary files on exit.
-if (process.env.SINGROOM_AUTO_EXIT === '1') process.on('exit', () => cleanupTemporary(userRoot));
+if (process.env.SINGROOM_AUTO_EXIT === '1' || process.env.SINGROOM_DESKTOP_PID)
+    process.on('exit', () => cleanupTemporary(userRoot));
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(0));
 const initial = {
     songs: [],
@@ -132,6 +133,14 @@ function send(res, status, obj) {
 const room = roomService(userRoot, port, { lan: !localOnly });
 let lastHeartbeat = Date.now();
 const appVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+startScheduledUpdateChecks(root, appVersion);
+const desktopPid = Number(process.env.SINGROOM_DESKTOP_PID);
+if (Number.isSafeInteger(desktopPid) && desktopPid > 0) {
+    setInterval(() => {
+        try { process.kill(desktopPid, 0); }
+        catch (error) { if (error.code === 'ESRCH') process.exit(0); }
+    }, 500).unref();
+}
 if (process.env.SINGROOM_AUTO_EXIT === '1') {
     let lastTick = Date.now();
     setInterval(() => {

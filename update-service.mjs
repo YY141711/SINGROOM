@@ -11,7 +11,7 @@ import { cacheProcessBusy } from './cache-service.mjs';
 import { alignmentBusy } from './alignment-service.mjs';
 import { systemBusy } from './system-service.mjs';
 import { extractZip, inspectRelease, newerVersion, safeTarget } from './update-package.mjs';
-import { userRootFor } from './data-store.mjs';
+import { atomicJSON, userRootFor } from './data-store.mjs';
 import { notifyUpdateComplete } from './update-windows.mjs';
 import { checkGitHubUpdate, downloadGitHubUpdate } from './github-update.mjs';
 import { assertOfficialSignature, releaseManifestBytes } from './update-signature.mjs';
@@ -23,9 +23,37 @@ const sessions = new Map();
 let onlineRelease = null;
 let onlineProgress = null;
 let checking = false;
+let lastAutomatic = 0;
 let receiving = false,
     committing = false;
 export const updateBusy = () => receiving || committing;
+const scheduleFile = root => path.join(userRootFor(root), 'data', 'update-preferences.json');
+function schedule(root) {
+    try { return JSON.parse(fs.readFileSync(scheduleFile(root), 'utf8')); }
+    catch { return { enabled: false, unit: 'startup', amount: 1 }; }
+}
+function offer(root) {
+    const release = onlineRelease?.root === root && onlineRelease.release;
+    if (!release || release.expiresAt <= Date.now()) return null;
+    return { version: release.version, size: release.size, notes: release.notes };
+}
+export function startScheduledUpdateChecks(root, version) {
+    if (path.basename(root).toLowerCase() !== 'app') return;
+    const tick = async () => {
+        const { enabled, unit, amount } = schedule(root);
+        if (!enabled || checking || updateBusy()) return;
+        const interval = unit === 'startup' ? Infinity : amount * (unit === 'hours' ? 3600000 : 60000);
+        if (lastAutomatic && Date.now() - lastAutomatic < interval) return;
+        lastAutomatic = Date.now();
+        checking = true;
+        try {
+            const release = await checkGitHubUpdate(version);
+            onlineRelease = release ? { root, release, checkedAt: Date.now() } : null;
+        } catch {} finally { checking = false; }
+    };
+    void tick();
+    setInterval(tick, 15000).unref();
+}
 function readUpdateResult(root) {
     for (const base of new Set([userRootFor(root), root])) {
         try {
@@ -74,9 +102,26 @@ export async function updateRoute(
         version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
     const layout =
         path.basename(root).toLowerCase() === 'app' &&
-        fs.existsSync(path.join(install, 'start.cmd'));
+        (fs.existsSync(path.join(install, 'SINGROOM.exe')) || fs.existsSync(path.join(install, 'start.cmd')));
     if (u.pathname === '/api/update/status' && req.method === 'GET') {
-        send(res, 200, { version, layout, busy: updateBusy(), last: readUpdateResult(root), onlineProgress });
+        send(res, 200, { version, layout, busy: updateBusy(), last: readUpdateResult(root),
+            onlineProgress, schedule: schedule(root), offer: offer(root) });
+        return true;
+    }
+    if (u.pathname === '/api/update/schedule' && req.method === 'POST') {
+        if (!layout) throw Error('Windows配布版で設定できます。');
+        let raw = '';
+        for await (const chunk of req) {
+            raw += chunk;
+            if (raw.length > 1024) throw Error('設定が長すぎます。');
+        }
+        const { enabled, unit, amount } = JSON.parse(raw);
+        if (typeof enabled !== 'boolean' || !['startup', 'minutes', 'hours'].includes(unit) ||
+            !Number.isInteger(amount) || amount < 1 || amount > (unit === 'hours' ? 168 : 1440))
+            throw Error('更新を確認する間隔を指定してください。');
+        atomicJSON(scheduleFile(root), { enabled, unit, amount });
+        lastAutomatic = 0;
+        send(res, 200, { ok: true });
         return true;
     }
     const busy = () =>
@@ -115,8 +160,7 @@ export async function updateRoute(
             return true;
         }
         const remote = download ? onlineRelease : null;
-        if (download && (checking || remote?.root !== root || remote.release.expiresAt <= Date.now() ||
-            Date.now() - remote.checkedAt > 30 * 60 * 1000))
+        if (download && (checking || remote?.root !== root || remote.release.expiresAt <= Date.now()))
             throw Error('先にGitHubの更新を確認してください。');
         receiving = true;
         const id = randomUUID(),

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { inspectRelease, applyRelease, restoreRelease, completeUpdate } from './update-package.mjs';
 import { userRootFor, prepareUserData } from './data-store.mjs';
 import { reopenApplication } from './update-windows.mjs';
+import { installDesktopLauncher } from './desktop-bootstrap.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function runUpdate(
     config,
@@ -101,6 +102,7 @@ export async function runUpdate(
                 write({ state: 'migrating', version: config.version, directory }),
         });
         write({ state: 'restarting', version: config.version });
+        installDesktopLauncher(root);
         await restart(config.version);
         restarted = true;
         completeUpdate(config.install, backup);

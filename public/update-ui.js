@@ -18,6 +18,35 @@ const githubCheck = $('updateGitHubCheck'),
     githubProgress = $('updateGitHubProgress'),
     githubStatus = $('updateGitHubStatus');
 let online = null;
+const scheduleEnabled = $('updateScheduleEnabled'), scheduleUnit = $('updateScheduleUnit'),
+    scheduleAmount = $('updateScheduleAmount'), scheduleSave = $('updateScheduleSave');
+let offeredVersion = null;
+function scheduleInputs() {
+    scheduleUnit.disabled = !scheduleEnabled.checked || !local;
+    scheduleAmount.hidden = scheduleUnit.value === 'startup';
+    scheduleAmount.max = scheduleUnit.value === 'hours' ? 168 : 1440;
+}
+scheduleUnit.onchange = scheduleEnabled.onchange = scheduleInputs;
+scheduleEnabled.disabled = scheduleSave.disabled = !local;
+scheduleSave.onclick = async () => {
+    try {
+        const unit = scheduleUnit.value;
+        await api('/api/update/schedule', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: scheduleEnabled.checked, unit,
+                amount: unit === 'startup' ? 1 : Number(scheduleAmount.value) }),
+        });
+        $('updateScheduleStatus').textContent = uiText('update.schedule.saved');
+    } catch (error) {
+        $('updateScheduleStatus').textContent = error.message;
+    }
+};
+function showOffer(update) {
+    online = update;
+    githubDetails.textContent = 'v' + current.version + ' → v' + update.version +
+        ' · ' + (update.size / 1024 ** 2).toFixed(1) + ' MiB\n' + update.notes;
+    githubDetails.hidden = githubDownload.hidden = false;
+}
 button.disabled = !local;
 file.disabled = !local;
 auto.disabled = !local;
@@ -29,6 +58,13 @@ async function info() {
     }
     try {
         current = await api('/api/update/status');
+        if (current.schedule) {
+            scheduleEnabled.checked = current.schedule.enabled;
+            scheduleUnit.value = current.schedule.unit;
+            scheduleAmount.value = current.schedule.amount;
+            scheduleInputs();
+        }
+        if (current.offer && !waiting && !githubDownload.disabled) showOffer(current.offer);
         githubCheck.disabled = !current.layout;
         $('installedVersion').textContent = uiText('update-ui.89ae3a47d740') + current.version;
         if (!current.layout) status.textContent = uiText('update-ui.6a7c8b57846b');
@@ -61,11 +97,7 @@ githubCheck.onclick = async () => {
             onlineStatus(uiText('update.github.current'));
             return;
         }
-        githubDetails.textContent =
-            'v' + current.version + ' → v' + online.version +
-            ' · ' + (online.size / 1024 ** 2).toFixed(1) + ' MiB\n' + online.notes;
-        githubDetails.hidden = false;
-        githubDownload.hidden = false;
+        showOffer(online);
         onlineStatus('');
     } catch (error) {
         onlineStatus(error.message);
@@ -241,3 +273,14 @@ async function startUpdate(confirmed = false) {
 }
 apply.onclick = () => startUpdate(false);
 info();
+if (local && typeof setInterval === 'function') setInterval(async () => {
+    try {
+        const state = await api('/api/update/status');
+        if (state.offer && state.schedule?.enabled && state.offer.version !== offeredVersion && !waiting) {
+            offeredVersion = state.offer.version;
+            current = state;
+            showOffer(state.offer);
+            toast(uiText('update.schedule.available', { 0: offeredVersion }));
+        }
+    } catch {}
+}, 30000);

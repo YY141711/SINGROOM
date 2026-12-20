@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, sign } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
+import { execFileSync } from 'node:child_process';
 import yazl from 'yazl';
 import { ROOT, sourceFiles, walk, audit, checkSecrets, auditArtifactNames } from './audit.mjs';
 import { releaseManifestBytes } from '../update-signature.mjs';
@@ -43,6 +44,7 @@ if (!process.argv.includes('--source-only')) {
             rel.startsWith('scripts/') ||
             rel.startsWith('tests/') ||
             rel.startsWith('docs/') ||
+            rel.startsWith('packaging/') ||
             rel.startsWith('.github/') ||
             /^test.*\.mjs$/.test(rel) ||
             /\/test_[^/]+\.py$/.test(rel)
@@ -91,10 +93,22 @@ if (!process.argv.includes('--source-only')) {
         'app/node-runtime-audit.json',
         fs.readFileSync(path.join(ROOT, 'node-runtime-audit.json')),
     );
+    const desktop = path.join(output, 'desktop-build');
+    fs.mkdirSync(desktop, { recursive: true });
+    const icon = path.join(desktop, 'SINGROOM.ico');
+    const launcher = path.join(desktop, 'SINGROOM.exe');
+    execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+        path.join(ROOT, 'packaging/make-icon.ps1'), icon], { stdio: 'inherit' });
+    const csc = path.join(process.env.WINDIR, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
+    execFileSync(csc, ['/nologo', '/target:winexe', '/win32icon:' + icon, '/out:' + launcher,
+        '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', path.join(ROOT, 'packaging/Desktop.cs')], { stdio: 'inherit' });
+    files.set('app/desktop-launcher.json', Buffer.from(JSON.stringify({
+        image: fs.readFileSync(launcher).toString('base64'),
+    })));
     files.set(
         'start.cmd',
         Buffer.from(
-            '@echo off\r\nrem SPDX-License-Identifier: GPL-3.0-only\r\nif not exist "%~dp0app\\launch.vbs" (\r\n echo Extract the entire ZIP before starting SINGROOM.\r\n pause\r\n exit /b 1\r\n)\r\nstart "" wscript.exe "%~dp0app\\launch.vbs"\r\nexit /b\r\n',
+            '@echo off\r\nrem SPDX-License-Identifier: GPL-3.0-only\r\nif not exist "%~dp0SINGROOM.exe" "%~dp0app\\runtime\\node.exe" "%~dp0app\\desktop-bootstrap.mjs"\r\nif not exist "%~dp0SINGROOM.exe" (\r\n echo Extract the entire ZIP before starting SINGROOM.\r\n pause\r\n exit /b 1\r\n)\r\nstart "" "%~dp0SINGROOM.exe"\r\nexit /b\r\n',
         ),
     );
     files.set(
@@ -123,4 +137,17 @@ if (!process.argv.includes('--source-only')) {
         new Map([...files].map(([rel, b]) => ['SINGROOM/' + rel, b])),
         false,
     );
+    if (process.env.SINGROOM_INNO_COMPILER) {
+        const payload = path.join(desktop, 'payload');
+        for (const [name, bytes] of files) {
+            const target = path.join(payload, name);
+            fs.mkdirSync(path.dirname(target), { recursive: true });
+            fs.writeFileSync(target, bytes);
+        }
+        fs.copyFileSync(launcher, path.join(payload, 'SINGROOM.exe'));
+        execFileSync(process.env.SINGROOM_INNO_COMPILER, [
+            '/DVersion=' + version, '/DDesktopIcon=' + icon, '/DOutput=' + output,
+            '/DPayload=' + payload, path.join(ROOT, 'packaging/SINGROOM.iss'),
+        ], { stdio: 'inherit' });
+    }
 }

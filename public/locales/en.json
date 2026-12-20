@@ -856,5 +856,16 @@
     "update.github.progress": "Update ZIP download progress",
     "update.github.confirm": "Download v{p0} and restart SINGROOM after verification. Save your work before continuing.",
     "release.3180.title": "Update from GitHub in Studio settings",
-    "release.3180.description": "Review the version, release notes and download size. Updating from a local ZIP also works."
+    "release.3180.description": "Review the version, release notes and download size. Updating from a local ZIP also works.",
+    "update.schedule.enabled": "Check for updates automatically",
+    "update.schedule.when": "Check frequency",
+    "update.schedule.startup": "On startup",
+    "update.schedule.minutes": "Minutes",
+    "update.schedule.hours": "Hours",
+    "update.schedule.save": "Save",
+    "update.schedule.saved": "Preferences saved.",
+    "update.schedule.zip": "Update from a local ZIP",
+    "update.schedule.available": "v{p0} is available in Studio settings.",
+    "release.3190.title": "Windows installer and data transfer",
+    "release.3190.description": "Start and stop with SINGROOM.exe. Studio settings can check for updates automatically."
 }

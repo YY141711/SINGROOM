@@ -884,6 +884,19 @@
             ><button id="showReleaseNotes" type="button">@@i18n:html.c116c5192476@@</button>
             <h3>@@i18n:html.3db34c3b08d5@@</h3>
             <p id="installedVersion"></p>
+            <div class="update-schedule">
+                <label><input id="updateScheduleEnabled" type="checkbox" />@@i18n:update.schedule.enabled@@</label>
+                <label>@@i18n:update.schedule.when@@
+                    <input id="updateScheduleAmount" type="number" min="1" max="1440" value="1" />
+                    <select id="updateScheduleUnit">
+                        <option value="startup">@@i18n:update.schedule.startup@@</option>
+                        <option value="minutes">@@i18n:update.schedule.minutes@@</option>
+                        <option value="hours">@@i18n:update.schedule.hours@@</option>
+                    </select>
+                </label>
+                <button id="updateScheduleSave" type="button">@@i18n:update.schedule.save@@</button>
+                <p id="updateScheduleStatus" role="status"></p>
+            </div>
             <button id="updateGitHubCheck" type="button">@@i18n:update.github.check@@</button>
             <p id="updateGitHubDetails" class="update-github-details" hidden></p>
             <button id="updateGitHubDownload" type="button" class="primary" hidden>
@@ -891,12 +904,16 @@
             </button>
             <progress id="updateGitHubProgress" aria-label="@@i18n:update.github.progress@@" hidden></progress>
             <p id="updateGitHubStatus" role="status" hidden></p>
+            <details id="updateManualZip">
+            <summary>@@i18n:update.schedule.zip@@</summary>
             <p>@@i18n:html.2ba14a8d14e8@@</p>
             <label
                 >@@i18n:html.b6805fa11c97@@<input id="updateZip" type="file" accept=".zip" /></label
             ><label><input id="updateAutoApply" type="checkbox" />@@i18n:html.64af8461cf0a@@</label
             ><button id="updateInspect" type="button">@@i18n:html.cf5997197605@@</button
-            ><button id="updateApply" type="button" class="primary" hidden>
+            >
+            </details>
+            <button id="updateApply" type="button" class="primary" hidden>
                 @@i18n:html.e7ca05f02545@@
             </button>
             <p id="updateStatus" role="status"></p>
