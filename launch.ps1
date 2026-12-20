@@ -49,7 +49,7 @@ if ($listeners.Port -contains $port) {
 $versionUrl = "http://127.0.0.1:${port}/api/version"
 $serverProcess = $null
 try {
-    $env:SINGROOM_AUTO_EXIT = if ($env:SINGROOM_DESKTOP_PID) { '0' } else { '1' }
+    $env:SINGROOM_AUTO_EXIT = '1'
     $serverProcess = Start-Process -FilePath "$appRoot\runtime\node.exe" `
         -ArgumentList ('"' + "$appRoot\server.mjs" + '"') -WorkingDirectory $appRoot `
         -WindowStyle Hidden -PassThru

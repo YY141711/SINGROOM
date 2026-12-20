@@ -219,7 +219,6 @@ export async function inspectRelease(stage) {
             throw Error('配布ZIPの内容が一致しません: ' + item.path);
     }
     for (const p of [
-        'start.cmd',
         'README.md',
         'app/server.mjs',
         'app/launch.vbs',
@@ -229,13 +228,22 @@ export async function inspectRelease(stage) {
         'app/update-worker.mjs',
     ])
         if (!seen.has(p.toLowerCase())) throw Error('必須ファイルが不足しています: ' + p);
+    const desktop = path.join(base, 'SINGROOM.exe');
+    const hasDesktop = fs.existsSync(desktop);
+    if (hasDesktop) {
+        if (!seen.has('app/desktop-launcher.json')) throw Error('配布一覧に起動ファイルがありません');
+        const { image } = JSON.parse(fs.readFileSync(path.join(base, 'app/desktop-launcher.json'), 'utf8'));
+        if (!fs.readFileSync(desktop).equals(Buffer.from(image, 'base64')))
+            throw Error('起動ファイルの内容が一致しません');
+    }
+    if (!hasDesktop && !seen.has('start.cmd')) throw Error('起動ファイルが不足しています');
     function checkListed(dir) {
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
             const p = path.join(dir, entry.name);
             if (entry.isDirectory()) checkListed(p);
             else {
                 const rel = path.relative(base, p).split(path.sep).join('/');
-                if (p !== file && !seen.has(rel.toLowerCase()))
+                if (p !== file && p !== desktop && !seen.has(rel.toLowerCase()))
                     throw Error('配布一覧にないファイルがあります: ' + rel);
             }
         }

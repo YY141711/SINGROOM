@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { inspectRelease, applyRelease, restoreRelease, completeUpdate } from './update-package.mjs';
+import { inspectRelease, applyRelease, restoreRelease, completeUpdate, hashFile } from './update-package.mjs';
 import { userRootFor, prepareUserData } from './data-store.mjs';
 import { reopenApplication } from './update-windows.mjs';
 import { installDesktopLauncher } from './desktop-bootstrap.mjs';
@@ -43,8 +43,9 @@ export async function runUpdate(
     const restart = async (expected) => {
         const env = { ...process.env };
         delete env.SINGROOM_DATA_FILE;
+        delete env.SINGROOM_DESKTOP_PID;
         env.SINGROOM_PORT = String(config.port);
-        env.SINGROOM_AUTO_EXIT = config.autoExit ? '1' : '0';
+        env.SINGROOM_AUTO_EXIT = config.autoExit || process.env.SINGROOM_DESKTOP_PID ? '1' : '0';
         const log = path.join(config.job, 'restart.log'),
             fd = fs.openSync(log, 'a');
         let child;
@@ -102,12 +103,30 @@ export async function runUpdate(
                 write({ state: 'migrating', version: config.version, directory }),
         });
         write({ state: 'restarting', version: config.version });
-        installDesktopLauncher(root);
         await restart(config.version);
         restarted = true;
+        let warning;
+        if (process.platform === 'win32' && fs.existsSync(path.join(root, 'desktop-launcher.json'))) {
+            try {
+                const pid = Number(process.env.SINGROOM_DESKTOP_PID);
+                if (Number.isSafeInteger(pid) && pid > 0)
+                    execFileSync('powershell.exe', ['-NoProfile', '-Command',
+                        '$p=Get-Process -Id $env:SINGROOM_UPGRADE_PID -ErrorAction SilentlyContinue;' +
+                        'if ($p -and $p.Path -eq $env:SINGROOM_UPGRADE_EXE) { Stop-Process -InputObject $p -ErrorAction Stop; $p.WaitForExit(5000) | Out-Null }',
+                    ], { windowsHide: true, timeout: 8000, env: { ...process.env,
+                        SINGROOM_UPGRADE_PID: String(pid), SINGROOM_UPGRADE_EXE: path.join(config.install, 'SINGROOM.exe') } });
+                installDesktopLauncher(root, { replace: true });
+                const legacy = release.manifest.files.find(entry => entry.path === 'start.cmd');
+                const cmd = path.join(config.install, 'start.cmd');
+                if (legacy && fs.existsSync(cmd) && await hashFile(cmd) === legacy.sha256) fs.unlinkSync(cmd);
+            } catch (error) {
+                console.error('Desktop launcher refresh:', error.message);
+                warning = '起動用EXEを更新できませんでした。SINGROOMを終了し、セットアップまたはポータブル版から起動用EXEを入れ直してください。';
+            }
+        }
         completeUpdate(config.install, backup);
         applied = false;
-        write({ state: 'success', version: config.version });
+        write({ state: 'success', version: config.version, warning });
         if (config.reopenWindow === true)
             try {
                 await openWindow(root, {

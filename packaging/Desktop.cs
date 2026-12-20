@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -28,47 +27,54 @@ internal static class Desktop
         {
             if (!first)
             {
+                Environment.ExitCode = 1;
                 MessageBox.Show("SINGROOMを終了してからやり直してください。", "SINGROOM");
                 return;
             }
             var app = Path.Combine(home, "app");
-            var port = Environment.GetEnvironmentVariable("SINGROOM_PORT") ?? "18765";
             try
             {
+                if (Array.IndexOf(startupArguments, "--remove-data") >= 0)
+                {
+                    var data = Path.Combine(home, "UserData");
+                    if (Directory.Exists(data))
+                    {
+                        for (var parent = Directory.GetParent(data); parent != null; parent = parent.Parent)
+                            RequireOrdinaryPath(parent.FullName);
+                        CheckDirectory(data);
+                        Directory.Delete(data, true);
+                    }
+                    return;
+                }
                 if (Array.IndexOf(startupArguments, "--data") >= 0)
                 {
                     Transfer(app);
                     return;
                 }
-                using (var form = new Form())
-                {
-                    form.Text = "SINGROOM";
-                    form.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-                    form.StartPosition = FormStartPosition.CenterScreen;
-                    form.FormBorderStyle = FormBorderStyle.FixedDialog;
-                    form.MaximizeBox = false;
-                    form.ClientSize = new Size(340, 84);
-                    var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12) };
-                    var open = new Button { Text = "画面を開く", Width = 148, Height = 44 };
-                    var quit = new Button { Text = "終了", Width = 148, Height = 44 };
-                    buttons.Controls.Add(open);
-                    buttons.Controls.Add(quit);
-                    form.Controls.Add(buttons);
-                    form.Shown += (sender, args) =>
-                    {
-                        Run(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
-                            "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(app, "launch.ps1") + "\"", app);
-                    };
-                    open.Click += (sender, args) => Run(Path.Combine(app, "runtime", "node.exe"),
-                        "\"" + Path.Combine(app, "update-windows.mjs") + "\" --open-browser " + port, app);
-                    quit.Click += (sender, args) => form.Close();
-                    Application.Run(form);
-                }
+                Run(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+                    "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(app, "launch.ps1") + "\"", app);
             }
             catch (Exception error)
             {
                 MessageBox.Show(error.Message, "SINGROOM", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Environment.ExitCode = 1;
             }
+        }
+    }
+
+    private static void RequireOrdinaryPath(string path)
+    {
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("UserData contains a linked path. The data was kept.");
+    }
+
+    private static void CheckDirectory(string folder)
+    {
+        RequireOrdinaryPath(folder);
+        foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
+        {
+            RequireOrdinaryPath(entry);
+            if (Directory.Exists(entry)) CheckDirectory(entry);
         }
     }
 
@@ -106,6 +112,6 @@ internal static class Desktop
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = root
         };
         info.EnvironmentVariables["SINGROOM_DESKTOP_PID"] = Process.GetCurrentProcess().Id.ToString();
-        using (var child = Process.Start(info)) { }
+        using (var child = Process.Start(info)) child.WaitForExit();
     }
 }

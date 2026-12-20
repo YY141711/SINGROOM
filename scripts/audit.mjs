@@ -152,7 +152,7 @@ export function audit(root = ROOT) {
         limits: 'No Git history or global code similarity comparison; model/optional runtime reviews are separate.',
     };
 }
-export function auditArtifactNames(names, { source = false } = {}) {
+export function auditArtifactNames(names, { source = false, portable = false } = {}) {
     for (const rel of names) {
         if (
             /(?:^|\/)(?:UserData|Songs|data|media|models|cache|downloads|backgrounds|standby-videos|work)(?:\/|$)/i.test(
@@ -167,7 +167,8 @@ export function auditArtifactNames(names, { source = false } = {}) {
             )
         )
             throw Error('Content/native asset excluded: ' + rel);
-        if (/\.exe$/i.test(rel) && (!rel.endsWith('/app/runtime/node.exe') || source))
+        if (/\.exe$/i.test(rel) && (source || (!rel.endsWith('/app/runtime/node.exe') &&
+            !(portable && rel === 'SINGROOM/SINGROOM.exe'))))
             throw Error('Unexpected executable: ' + rel);
     }
 }

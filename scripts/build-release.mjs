@@ -18,9 +18,9 @@ const legal = walk(path.join(ROOT, 'legal')).map((f) =>
 );
 const src = [...sourceFiles(), ...legal];
 checkSecrets(ROOT, src);
-async function zip(target, entries, source) {
+async function zip(target, entries, source, portable = false) {
     if (fs.existsSync(target)) throw Error('Never overwrite a delivered artifact: ' + target);
-    auditArtifactNames([...entries.keys()], { source });
+    auditArtifactNames([...entries.keys()], { source, portable });
     const zip = new yazl.ZipFile();
     const done = pipeline(zip.outputStream, fs.createWriteStream(target, { flags: 'wx' }));
     for (const [rel, b] of [...entries].sort(([a], [b]) => a.localeCompare(b)))
@@ -116,7 +116,7 @@ if (!process.argv.includes('--source-only')) {
         Buffer.from(
             '# SINGROOM v' +
                 version +
-                '\n\nZIPをすべて展開し、start.cmdを開いてください。更新はスタジオ設定の「アップデート」から行います。GitHubからの更新確認とZIPの選択に対応しています。\n\n本体 GPL-3.0-only。詳しい説明・利用条件は app/README.md、完全なライセンス本文は app/LICENSE.md をご覧ください。第三者の楽曲・歌詞・採点データ、AI環境・重みは同梱しません。\n\n対応する完全なソースは同時配布の SINGROOM-v' +
+                '\n\n新規導入はセットアップまたはポータブル版を使い、SINGROOM.exeを開いてください。更新はスタジオ設定の「アップデート」から行います。\n\n本体 GPL-3.0-only。詳しい説明・利用条件は app/README.md、完全なライセンス本文は app/LICENSE.md をご覧ください。第三者の楽曲・歌詞・採点データ、AI環境・重みは同梱しません。\n\n対応する完全なソースは同時配布の SINGROOM-v' +
                 version +
                 '-source.zip です。配布者は両方を同じダウンロード場所に公開してください。\n',
         ),
@@ -137,6 +137,15 @@ if (!process.argv.includes('--source-only')) {
         new Map([...files].map(([rel, b]) => ['SINGROOM/' + rel, b])),
         false,
     );
+    const portable = new Map(files);
+    portable.delete('start.cmd');
+    portable.set('SINGROOM.exe', fs.readFileSync(launcher));
+    const portableManifest = { ...manifest, files: manifest.files.filter(entry => entry.path !== 'start.cmd') };
+    if (process.env.SINGROOM_SIGN_RELEASE === '1')
+        portableManifest.signature = sign(null, releaseManifestBytes(portableManifest), releaseSigningKey()).toString('base64');
+    portable.set('app/release.json', Buffer.from(JSON.stringify(portableManifest, null, 2)));
+    await zip(path.join(output, 'SINGROOM-v' + version + '-Windows-x64-Portable.zip'),
+        new Map([...portable].map(([rel, bytes]) => ['SINGROOM/' + rel, bytes])), false, true);
     if (process.env.SINGROOM_INNO_COMPILER) {
         const payload = path.join(desktop, 'payload');
         for (const [name, bytes] of files) {
