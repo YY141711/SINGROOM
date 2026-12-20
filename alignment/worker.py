@@ -330,6 +330,8 @@ def separate(file, directory, device):
             "-m",
             "demucs",
             "--two-stems=vocals",
+            "--clip-mode",
+            "clamp",
             "-n",
             "htdemucs",
             "-d",
@@ -356,6 +358,17 @@ def separate(file, directory, device):
     shutil.copyfile(candidates[0], target)
     shutil.copyfile(inst, directory / "instrumental.wav")
     return target
+
+
+def clean_separated_vocal(raw, directory):
+    from accompaniment_leak import clean_file
+
+    clean = directory / "vocals-clean.wav"
+    if clean.is_file():
+        return clean
+    if clean_file(raw, directory / "instrumental.wav", clean):
+        return clean
+    return raw
 
 
 def align_lines(lines, audio, stable, backend, threshold, use_anchors, emit_progress=True):
@@ -513,6 +526,8 @@ def run(request):
                     "採点ページでPESTOの導入・モデル登録を確認してください: " + str(error)
                 ) from error
 
+        from accompaniment_leak import REVISION as LEAK_REVISION
+        from f0_validation import REVISION as F0_REVISION
         from melody import BOUNDARY_REVISIONS, extract_analysis, midi_bytes
 
         boundaries = request.get("melody_boundaries", "standard")
@@ -529,6 +544,7 @@ def run(request):
                 "pipeline": PIPELINE_VERSION,
                 "demucs": revision["demucs"],
                 "model": "htdemucs" if should_separate else "none",
+                "accompaniment_leak": LEAK_REVISION if should_separate else None,
                 "lead_focus": bool(request.get("lead_focus")),
                 "lead_version": "mid-side-1",
             },
@@ -548,7 +564,7 @@ def run(request):
                     "input_mode": input_mode,
                     "compare_original": bool(request.get("compare_original")),
                     "melody_smoothing": boundary_revision,
-                    "f0_validation": "yin-2",
+                    "f0_validation": F0_REVISION,
                     "confidence_definition": "supported-fraction-1",
                     "analysis_range": request.get("analysis_range"),
                 },
@@ -588,6 +604,10 @@ def run(request):
             emit("progress", percent=15, message="GPU分離に失敗したためCPUで再試行します")
             vocals = separate(source, entry, device)
         original_vocals = vocals
+        if should_separate:
+            emit("progress", percent=35, message="分離音に残った伴奏を照合しています")
+            vocals = clean_separated_vocal(vocals, entry)
+        leakage_applied = vocals != original_vocals
         if not should_separate:
             import wave
             import numpy as np
@@ -632,6 +652,7 @@ def run(request):
                     **versions(),
                     "lead_focus": bool(request.get("lead_focus")),
                     "lead_applied": lead_applied,
+                    "accompaniment_leak_reduction": LEAK_REVISION if leakage_applied else None,
                 },
             }
         if not importlib.util.find_spec("torchcrepe" if estimator == "torchcrepe" else "pesto"):
@@ -681,7 +702,8 @@ def run(request):
                 "threshold": request.get("threshold", 0.35),
                 "analysis_range": analysis_range,
                 "lead_focus": bool(request.get("lead_focus")),
-                "f0_validation": "yin-2",
+                "f0_validation": F0_REVISION,
+                "accompaniment_leak_reduction": LEAK_REVISION if leakage_applied and not suffix else None,
                 "confidence_definition": "supported-fraction-1",
                 "minimum_note_seconds": 0.04,
                 "transition_seconds": 0.05,
@@ -775,6 +797,7 @@ def run(request):
             "metadata": {
                 **revision,
                 "lead_applied": lead_applied,
+                "accompaniment_leak_reduction": LEAK_REVISION if leakage_applied else None,
                 "lead_focus": bool(request.get("lead_focus")),
                 "cache_hit": False,
                 "model": measured["model"],
@@ -802,6 +825,10 @@ def run(request):
         directory.mkdir(parents=True, exist_ok=True)
     identity = {k: v for k, v in request.items() if k not in ("force", "source", "cache_key")}
     identity.update(audio_hash=audio_hash, versions=versions())
+    if request.get("use_vocal_separation"):
+        from accompaniment_leak import REVISION as LEAK_REVISION
+
+        identity["accompaniment_leak_reduction"] = LEAK_REVISION
     fingerprint = hashlib.sha256(
         json.dumps(identity, sort_keys=True, ensure_ascii=False).encode()
     ).hexdigest()
@@ -849,6 +876,7 @@ def run(request):
         emit("progress", percent=22, message="ボーカルを分離しています")
         # Different audio has a different entry, so vocals cannot become stale.
         vocal_file = separate(file, entry, device)
+        vocal_file = clean_separated_vocal(vocal_file, entry)
         vocal_audio = decode(vocal_file)
         result = align_lines(
             lines, vocal_audio, stable, backend, threshold, request.get("use_anchors", False)

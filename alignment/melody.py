@@ -246,9 +246,10 @@ def extract_analysis(
         )
     else:
         raise ValueError("Unknown melody estimator")
-    from f0_validation import verify_frames
+    from f0_validation import repair_pitch_islands, verify_frames
 
     verified = verify_frames(frames, audio)
+    repaired = repair_pitch_islands(frames, audio, hop)
     notes = build_notes(frames, audio, hop, threshold, model["name"], boundaries)
     return {
         "notes": notes,
@@ -260,6 +261,7 @@ def extract_analysis(
         "peakRssBytes": peak_rss_bytes(),
         "peakCudaBytes": torch.cuda.max_memory_allocated() if device == "cuda" else None,
         "quality": {
+            "correctedPitchJumpFrames": repaired,
             "verifiedFrames": verified,
             "voicedFrames": sum(
                 f["midi"] is not None and f["confidence"] >= threshold and f["rms"] >= 0.003

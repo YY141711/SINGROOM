@@ -59,6 +59,7 @@ class SeparationTests(unittest.TestCase):
                     worker, "versions", return_value={"demucs": "test", "torchcrepe": "test"}
                 ),
                 patch.object(worker, "separate", side_effect=stems),
+                patch.object(worker, "clean_separated_vocal", side_effect=lambda vocal, _: vocal),
                 patch.dict(
                     "sys.modules",
                     {"torch": SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: False))},

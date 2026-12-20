@@ -866,6 +866,8 @@
     "update.schedule.saved": "Preferences saved.",
     "update.schedule.zip": "Update from a local ZIP",
     "update.schedule.available": "v{p0} is available in Studio settings.",
+    "release.3192.title": "Cleaner vocals and scoring MIDI",
+    "release.3192.description": "Reduce accompaniment left in the vocal stem and check brief pitch jumps against the waveform.",
     "release.3191.title": "Open SINGROOM directly",
     "release.3191.description": "Choose shortcuts during setup and whether to keep UserData during uninstall.",
     "release.3190.title": "Windows installer and data transfer",

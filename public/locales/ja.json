@@ -1477,6 +1477,8 @@
     "update.schedule.saved": "設定を保存しました。",
     "update.schedule.zip": "ZIPから手動で更新",
     "update.schedule.available": "v{p0}が利用できます。スタジオ設定のアップデートを開いてください。",
+    "release.3192.title": "ボーカル分離と採点MIDIの改善",
+    "release.3192.description": "ボーカル側に残った伴奏を抑え、急に上下した音程を波形で再確認します。",
     "release.3191.title": "SINGROOM.exeから直接起動",
     "release.3191.description": "セットアップでショートカットを選べます。アンインストール時はユーザーデータを残すか確認します。",
     "release.3190.title": "Windowsインストーラーとデータ移行",
